@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>음앗! 목소리로 벽 넘기</title>
+<style>
+  :root { --ink:#2b2d42; --mute:#7a7f99; --card:#ffffff; --line:#e8e4f3; --accent:#ff7a59; --accent2:#ffb347; --ok:#2fbf71; --bad:#ef5b5b; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; color:var(--ink); background:#eaf6ff; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .screen { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:5; padding:20px; background:rgba(234,246,255,.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  .screen.show { display:flex; }
+  .panel { background:var(--card); border-radius:28px; padding:28px 24px; width:min(460px,100%); max-height:100%; overflow:auto; box-shadow:0 18px 50px rgba(60,80,140,.18); text-align:center; }
+  h1 { margin:6px 0 8px; font-size:38px; letter-spacing:-1px; }
+  h1 span { color:var(--accent); }
+  h2 { margin:0 0 6px; font-size:24px; }
+  p.sub { margin:0 0 22px; color:var(--mute); font-size:17px; line-height:1.55; }
+  button { font:inherit; border:0; border-radius:16px; padding:14px 18px; cursor:pointer; background:#f1eefa; color:var(--ink); font-weight:700; }
+  button:active { transform:scale(.98); }
+  button.primary { background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; font-size:21px; padding:18px 20px; width:100%; box-shadow:0 8px 20px rgba(255,122,89,.35); }
+  button.link { background:none; color:var(--mute); font-weight:600; font-size:15px; padding:10px; text-decoration:underline; text-underline-offset:3px; }
+  .hero { position:relative; height:150px; margin:0 auto 6px; width:260px; }
+  .hero .wall { position:absolute; right:30px; top:0; width:70px; height:150px; border-radius:12px; background:repeating-linear-gradient(0deg,#f6a98c 0 18px,#ec9273 18px 21px); }
+  .hero .hole { position:absolute; right:30px; top:58px; width:70px; height:34px; background:#fff; box-shadow:0 0 0 3px #ffd66b inset; border-radius:6px; }
+  .hero .ball { position:absolute; left:40px; top:56px; width:38px; height:38px; border-radius:50%; background:#fff; box-shadow:0 4px 12px rgba(0,0,0,.18); display:flex; align-items:center; justify-content:center; font-size:30px; animation:fly 2.4s ease-in-out infinite; }
+  .hero .say { position:absolute; left:0; top:4px; background:#fff; border-radius:14px; padding:6px 10px; font-weight:800; color:var(--accent); box-shadow:0 4px 10px rgba(0,0,0,.08); font-size:15px; animation:pop 2.4s ease-in-out infinite; }
+  @keyframes fly { 0%{transform:translate(0,40px)} 40%{transform:translate(40px,0)} 75%{transform:translate(150px,0)} 100%{transform:translate(150px,0); opacity:0} }
+  @keyframes pop { 0%,20%{opacity:0} 30%,80%{opacity:1} 100%{opacity:0} }
+  .steps { display:flex; justify-content:center; gap:10px; margin:4px 0 22px; font-size:14px; color:var(--mute); }
+  .steps div { background:#f6f3fd; border-radius:12px; padding:8px 10px; }
+  .steps b { display:block; font-size:22px; }
+  .orb { width:170px; height:170px; margin:10px auto 18px; border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center; }
+  .orb svg { position:absolute; inset:0; transform:rotate(-90deg); }
+  .orb .core { width:90px; height:90px; border-radius:50%; background:linear-gradient(135deg,#ffd66b,#ff9a6b); transition:transform .08s; display:flex; align-items:center; justify-content:center; font-size:40px; }
+  .calib-msg { font-size:22px; font-weight:800; min-height:32px; }
+  .stage { display:flex; align-items:center; gap:14px; padding:14px; border-radius:20px; background:#f7f5fd; margin-bottom:10px; text-align:left; cursor:pointer; }
+  .stage .dot { width:56px; height:56px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .stage .t { font-weight:800; font-size:18px; }
+  .stage .s { color:#ffb400; letter-spacing:2px; margin-top:2px; }
+  .stage.locked { opacity:.45; cursor:default; }
+  .stage .go { margin-left:auto; font-size:24px; color:var(--accent); }
+  .settings { text-align:left; margin-top:8px; border-top:1px solid var(--line); padding-top:8px; }
+  .settings summary { cursor:pointer; color:var(--mute); font-weight:600; padding:6px 0; list-style:none; text-align:center; }
+  .seg { display:flex; gap:6px; margin:6px 0 12px; }
+  .seg button { flex:1; padding:10px 8px; font-size:14px; }
+  .seg button.on { background:#ffe6dc; box-shadow:inset 0 0 0 2px var(--accent); color:#c2451f; }
+  .lbl { font-size:13px; color:var(--mute); margin-top:6px; }
+  .big { font-size:44px; font-weight:900; margin:0; }
+  .stars-big { font-size:42px; color:#ffb400; letter-spacing:6px; margin:4px 0 6px; }
+  .bars { display:flex; gap:6px; align-items:flex-end; height:80px; margin:16px 0 30px; }
+  .bars div { flex:1; border-radius:10px 10px 4px 4px; position:relative; min-height:6px; }
+  .bars span { position:absolute; bottom:-22px; left:0; right:0; font-size:12px; color:var(--mute); }
+  .res-msg { color:var(--mute); font-size:17px; margin:0 0 20px; }
+  .row { display:flex; gap:8px; }
+  .row button { flex:1; }
+  #stopBtn { position:fixed; right:14px; top:14px; z-index:4; padding:10px 14px; font-size:14px; background:rgba(255,255,255,.85); display:none; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+
+  /* ---- 모드 선택 ---- */
+  .modes { display:grid; gap:12px; margin:8px 0 6px; }
+  .mode { display:flex; gap:14px; align-items:center; text-align:left; padding:18px; border-radius:22px; background:#f7f5fd; cursor:pointer; border:2px solid transparent; }
+  .mode:hover { border-color:#ffd2c4; }
+  .mode .ic { width:64px; height:64px; border-radius:18px; font-size:34px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .mode .t { font-weight:900; font-size:20px; }
+  .mode .who { font-size:12px; font-weight:800; color:#fff; background:var(--accent); border-radius:8px; padding:2px 7px; margin-left:6px; vertical-align:middle; }
+  .mode .d { color:var(--mute); font-size:14px; margin-top:4px; line-height:1.45; }
+  /* ---- 전체 화면 게임판 ---- */
+  .stagefull { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; z-index:5; padding:14px 18px 20px; background:linear-gradient(#d7efff,#fff4e6); }
+  .stagefull.show { display:flex; }
+  .topbar { width:min(560px,100%); display:flex; align-items:center; justify-content:space-between; font-weight:800; font-size:18px; }
+  .topbar .link { text-decoration:none; font-size:22px; padding:4px 10px; }
+  .prompt { font-size:30px; font-weight:900; margin:6px 0 0; text-align:center; line-height:1.25; }
+  .prompt small { display:block; font-size:15px; color:var(--mute); font-weight:600; margin-top:6px; }
+  .ladder { position:relative; flex:1; width:min(260px,62vw); margin:16px 0 10px; min-height:200px; }
+  .rung { position:absolute; left:0; right:0; height:16px; border-radius:8px; background:#e3e7f3; transform:translateY(-50%); transition:background .2s, box-shadow .2s; box-sizing:border-box; }
+  .rung.start { background:#2b2d42; }
+  .rung.target { background:rgba(255,122,89,.12); border:3px dashed #ff7a59; }
+  .rung.ok { background:#2fbf71; border:0; box-shadow:0 0 18px #2fbf71; }
+  .rung.reveal { background:#ffb347; border:0; box-shadow:0 0 14px #ffb347; }
+  .rung .tag { position:absolute; left:calc(100% + 10px); top:50%; transform:translateY(-50%); font-size:14px; font-weight:800; white-space:nowrap; color:var(--ink); }
+  .voice { position:absolute; left:50%; width:36px; height:36px; margin-left:-18px; border-radius:50%; background:#fff; box-shadow:0 3px 10px rgba(0,0,0,.2); transform:translateY(-50%); display:none; align-items:center; justify-content:center; font-size:19px; z-index:2; }
+  .voice.on { display:flex; }
+  .voice.hit { box-shadow:0 0 0 4px #2fbf71, 0 0 20px #2fbf71; }
+  .voice.bad { box-shadow:0 0 0 4px #ef5b5b; }
+  .coach { min-height:30px; font-size:19px; font-weight:800; text-align:center; margin-top:4px; }
+  .holdbar { width:min(300px,80vw); height:10px; border-radius:5px; background:#e8e4f3; overflow:hidden; margin:6px 0 2px; flex:none; }
+  .holdbar i { display:block; height:100%; width:0; background:#2fbf71; }
+  .btnrow { display:flex; gap:8px; width:min(420px,100%); margin-top:10px; }
+  .btnrow button { flex:1; }
+  .chips { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:8px 0 2px; }
+  .chips span { width:24px; height:24px; border-radius:50%; background:#e3e7f3; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#fff; }
+  .chips span.o { background:#2fbf71; } .chips span.x { background:#ef5b5b; } .chips span.cur { box-shadow:0 0 0 3px #ff7a59; background:#fff; }
+  /* ---- 화음 퍼즐 ---- */
+  .door { position:relative; width:150px; height:170px; margin:10px auto 0; perspective:700px; transition:width .5s, height .5s; flex:none; }
+  .door.big { width:230px; height:270px; margin-top:30px; }
+  .door .frame { position:absolute; inset:0; border-radius:999px 999px 14px 14px; background:#5b4a3a; }
+  .door .light { position:absolute; inset:9px; border-radius:999px 999px 8px 8px; background:radial-gradient(circle at 50% 60%,#fffbe6,#ffd66b); }
+  .door .leaf { position:absolute; inset:9px; border-radius:999px 999px 8px 8px; background:linear-gradient(135deg,#ffcf8a,#ff9a6b); transform-origin:left center; transition:transform 1.3s cubic-bezier(.2,.8,.2,1); display:flex; align-items:center; justify-content:center; gap:8px; }
+  .door.open .leaf { transform:rotateY(-105deg); }
+  .door .chordname { position:absolute; left:0; right:0; top:46%; text-align:center; font-weight:900; color:#b8860b; font-size:18px; }
+  .lock { width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,.55); display:flex; align-items:center; justify-content:center; font-size:18px; border:4px solid #fff; color:#fff; font-weight:900; }
+  .lock.done { color:#fff; }
+  .lock.bad { background:#ef5b5b !important; }
+  .meter2 { position:relative; width:84px; flex:1; max-height:330px; min-height:160px; background:#fff; border-radius:42px; margin:12px auto 4px; box-shadow:inset 0 0 0 2px #e8e4f3; overflow:hidden; }
+  .meter2 .band { position:absolute; left:8px; right:8px; top:50%; border-radius:20px; background:rgba(47,191,113,.2); border:2px solid #2fbf71; transform:translateY(-50%); }
+  .meter2 .voice { top:50%; }
+  .player { display:inline-block; padding:4px 14px; border-radius:14px; color:#fff; font-weight:900; }
+  .pcount { display:flex; gap:10px; margin:6px 0 18px; }
+  .pcount button { flex:1; font-size:22px; padding:18px; }
+  .how { text-align:left; background:#f7f5fd; border-radius:16px; padding:12px 16px; font-size:15px; line-height:1.7; color:var(--ink); margin-bottom:16px; }
+  @media (max-width:640px) { #stopBtn { top:auto; bottom:14px; } }
+  .err { color:var(--bad); font-size:14px; margin-top:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="stopBtn">✕ 그만</button>
+
+<!-- 0. 홈: 모드 선택 -->
+<div class="screen show" id="scrHome">
+  <div class="panel">
+    <h1>음<span>앗!</span></h1>
+    <p class="sub" style="margin-bottom:16px">귀로 듣고, 목소리로 맞히는 음감 게임</p>
+    <div class="modes">
+      <div class="mode" data-mode="ladder"><div class="ic" style="background:#ffe3d8">🪜</div><div><div class="t">음정 사다리<span class="who">혼자</span></div><div class="d">들려준 소리에서 "2칸 위"처럼<br>몇 칸 떨어진 소리를 불러 맞혀요</div></div></div>
+      <div class="mode" data-mode="harmony"><div class="ic" style="background:#dceeff">🎶</div><div><div class="t">화음 퍼즐<span class="who" style="background:#339af0">2~3명</span></div><div class="d">한 사람씩 자기 소리를 쌓아요.<br>모두 맞으면 화음이 울리고 문이 열려요</div></div></div>
+    </div>
+    <button class="link" id="btnWall">목소리로 벽 넘기 (예전 게임)</button>
+    <div class="err" id="homeErr"></div>
+  </div>
+</div>
+
+<!-- 음정 사다리 -->
+<div class="stagefull" id="scrLadder">
+  <div class="topbar"><button class="link" id="ldExit">✕</button><div id="ldScore">0점</div></div>
+  <div class="chips" id="ldChips"></div>
+  <div class="prompt" id="ldPrompt"></div>
+  <div class="ladder" id="ldLadder"><div class="voice" id="ldVoice">🙂</div></div>
+  <div class="holdbar"><i id="ldHold"></i></div>
+  <div class="coach" id="ldCoach"></div>
+  <div class="btnrow"><button id="ldReplay">🔊 시작 소리 다시</button><button id="ldSkip">모르겠어요</button></div>
+</div>
+
+<!-- 화음 퍼즐: 인원 선택 -->
+<div class="screen" id="scrHmSetup">
+  <div class="panel">
+    <h2>몇 명이서 할까요?</h2>
+    <div class="how">① 한 명씩 <b>자기 소리</b>를 듣고 따라 불러요<br>② 휴대폰을 <b>다음 사람</b>에게 넘겨요<br>③ 마지막에 <b>모두의 목소리</b>가 합쳐져 화음이 울려요!</div>
+    <div class="pcount"><button data-n="2">👫 2명</button><button data-n="3">👨‍👩‍👧 3명</button></div>
+    <button class="link" id="hmSetupBack">← 처음으로</button>
+  </div>
+</div>
+
+<!-- 화음 퍼즐 -->
+<div class="stagefull" id="scrHarmony">
+  <div class="topbar"><button class="link" id="hmExit">✕</button><div id="hmRound">문 1 / 5</div></div>
+  <div class="door" id="hmDoor"><div class="frame"></div><div class="light"><div class="chordname" id="hmChord"></div></div><div class="leaf" id="hmLocks"></div></div>
+  <div class="prompt" id="hmPrompt"></div>
+  <div class="meter2" id="hmMeter"><div class="band" id="hmBand"></div><div class="voice" id="hmVoice">🙂</div></div>
+  <div class="holdbar" id="hmHoldWrap"><i id="hmHold"></i></div>
+  <div class="coach" id="hmCoach"></div>
+  <div class="btnrow"><button id="hmReplay">🔊 내 소리 다시</button><button class="primary" id="hmGo" style="width:auto">준비됐어요</button></div>
+</div>
+
+<!-- 모드 결과 -->
+<div class="screen" id="scrSum">
+  <div class="panel">
+    <div class="big" id="sumTitle" style="font-size:34px"></div>
+    <div class="stars-big" id="sumStars"></div>
+    <p class="res-msg" id="sumMsg"></p>
+    <div class="chips" id="sumChips" style="margin-bottom:20px"></div>
+    <div class="row"><button id="sumHome">처음으로</button><button class="primary" style="width:auto;flex:1.6" id="sumAgain">한 판 더</button></div>
+  </div>
+</div>
+
+<!-- 1. 첫 화면: 버튼 하나 -->
+<div class="screen" id="scrStart">
+  <div class="panel">
+    <div class="hero"><div class="say">아~</div><div class="wall"></div><div class="hole"></div><div class="ball">⚽</div></div>
+    <h1>음<span>앗!</span></h1>
+    <p class="sub">목소리를 높이고 낮춰서<br>공을 벽 구멍으로 통과시키세요</p>
+    <div class="steps"><div><b>👂</b>듣고</div><div><b>🎤</b>따라 하고</div><div><b>🧱</b>벽 부수기</div></div>
+    <button class="primary" id="btnStart">🎤 시작하기</button>
+    <button class="link" id="btnMouse">마이크 없이 손가락으로 해보기</button><br><button class="link" id="btnStartBack">← 처음으로</button>
+    <div class="err" id="micErr"></div>
+  </div>
+</div>
+
+<!-- 2. 목소리 높이 맞추기 (음역 자동) -->
+<div class="screen" id="scrCalib">
+  <div class="panel">
+    <h2>편하게 "아~" 해보세요</h2>
+    <p class="sub" style="margin-bottom:6px">노래 부르듯 편한 높이로 길게요.<br>당신 목소리에 맞춰 게임을 준비할게요.</p>
+    <div class="orb">
+      <svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="78" fill="none" stroke="#f1eefa" stroke-width="10"/><circle id="ring" cx="85" cy="85" r="78" fill="none" stroke="#ff7a59" stroke-width="10" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="490"/></svg>
+      <div class="core" id="orbCore">🎤</div>
+    </div>
+    <div class="calib-msg" id="calibMsg">기다리고 있어요…</div>
+    <button class="link" id="btnSkipCalib">건너뛰기</button>
+  </div>
+</div>
+
+<!-- 3. 미션 지도 -->
+<div class="screen" id="scrMissions">
+  <div class="panel">
+    <h2 style="margin-bottom:14px">어디까지 갈 수 있을까?</h2>
+    <div id="missionList"></div>
+    <details class="settings">
+      <summary>⚙ 설정</summary>
+      <div class="lbl">벽 구멍 크기</div>
+      <div class="seg" id="segDiff"><button data-v="easy">넓게</button><button data-v="normal">보통</button><button data-v="hard">좁게</button></div>
+      <div class="lbl">벽마다 소리 미리 들려주기</div>
+      <div class="seg" id="segListen"><button data-v="1">켜기</button><button data-v="0">끄기</button></div>
+      <button style="width:100%" id="btnRecalib">🎤 내 목소리 높이 다시 맞추기</button>
+    </details>
+  </div>
+</div>
+
+<!-- 4. 결과 -->
+<div class="screen" id="scrResult">
+  <div class="panel">
+    <div class="big" id="resTitle">GOAL IN!</div>
+    <div class="stars-big" id="resStars">★★★</div>
+    <p class="res-msg" id="resMsg"></p>
+    <div class="bars" id="resBars"></div>
+    <div class="row">
+      <button id="btnRetry">↻ 다시</button>
+      <button class="primary" style="width:auto;flex:1.6" id="btnNext">다음 ▶</button>
+    </div>
+    <button class="link" id="btnList">미션 목록</button>
+  </div>
+</div>
+
+<!-- ===================== CORE (순수 로직: 테스트 대상) ===================== -->
+<script id="core">
+(function (root) {
+  const NOTE_KO = ['도','도#','레','레#','미','파','파#','솔','솔#','라','라#','시'];
+  // 계이름을 몰라도 구분되도록 음마다 고유 색 (도=빨강 … 시=보라)
+  const DEG_COLOR = { 0:'#ff6b6b', 2:'#ffa94d', 4:'#fcc419', 5:'#51cf66', 7:'#339af0', 9:'#5c7cfa', 11:'#cc5de8' };
+  const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
+  const freqToMidi = f => 69 + 12 * Math.log2(f / 440);
+  const noteName = m => { const r = Math.round(m); return NOTE_KO[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
+  const degKo = d => NOTE_KO[((Math.round(d) % 12) + 12) % 12];
+  const degColor = d => DEG_COLOR[((Math.round(d) % 12) + 12) % 12] || '#adb5bd';
+
+  // YIN 음정 검출. buf: Float32Array(시간 영역), sr: 샘플레이트. 반환 {freq, clarity, rms} 또는 null(무성)
+  function detectPitch(buf, sr, opt) {
+    opt = opt || {};
+    const minF = opt.minF || 70, maxF = opt.maxF || 1100, gate = opt.gate == null ? 0.012 : opt.gate;
+    const n = buf.length;
+    let rms = 0;
+    for (let i = 0; i < n; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / n);
+    if (rms < gate) return null;
+    const tauMin = Math.max(2, Math.floor(sr / maxF));
+    const tauMax = Math.min(Math.floor(sr / minF), Math.floor(n / 2));
+    const W = n - tauMax;
+    const d = new Float32Array(tauMax + 2);
+    for (let tau = 1; tau <= tauMax + 1; tau++) {
+      let s = 0;
+      for (let i = 0; i < W; i++) { const df = buf[i] - buf[i + tau]; s += df * df; }
+      d[tau] = s;
+    }
+    const cm = new Float32Array(tauMax + 2); cm[0] = 1;
+    let run = 0;
+    for (let tau = 1; tau <= tauMax + 1; tau++) { run += d[tau]; cm[tau] = run > 0 ? d[tau] * tau / run : 1; }
+    const TH = 0.15;
+    let best = -1;
+    for (let tau = tauMin; tau <= tauMax; tau++) {
+      if (cm[tau] < TH) { while (tau + 1 <= tauMax && cm[tau + 1] < cm[tau]) tau++; best = tau; break; }
+    }
+    if (best < 0) {
+      let mv = 1e9;
+      for (let tau = tauMin; tau <= tauMax; tau++) if (cm[tau] < mv) { mv = cm[tau]; best = tau; }
+      if (mv > 0.35) return null;
+    }
+    let bt = best;
+    if (best > 1 && best < tauMax) {
+      const a = cm[best - 1], b = cm[best], c = cm[best + 1], den = a + c - 2 * b;
+      if (Math.abs(den) > 1e-9) bt = best + 0.5 * (a - c) / den;
+    }
+    return { freq: sr / bt, clarity: 1 - cm[best], rms };
+  }
+
+  // 옥타브 자유: 부른 음을 목표음과 가장 가까운 옥타브로 접는다
+  const foldToTarget = (m, target) => m - 12 * Math.round((m - target) / 12);
+
+  // 편하게 낸 "아~" 높이(중앙값)로 으뜸음(도)을 정한다: 편한 음이 음계의 '미' 근처에 오도록
+  function keyFromComfort(midi) { return Math.max(43, Math.min(65, Math.round(midi) - 4)); }
+
+  const DIFF = { easy: 0.6, normal: 0.4, hard: 0.25 }; // 허용 오차(반음) = ±60/40/25 cents
+  const PASS_RATIO = 0.55;   // 막대 길이의 55% 이상 구멍 안에 있으면 벽 돌파
+  const CLEAR_RATIO = 0.75;  // 벽의 75% 이상 돌파하면 골인
+
+  function seq(degs, lens, beat, gap) {
+    const out = []; let t = 0;
+    degs.forEach((d, i) => { const dur = lens[i] * beat; out.push({ deg: d, start: t, dur }); t += dur + gap; });
+    return out;
+  }
+  const SC = [0, 2, 4, 5, 7, 9, 11, 12];
+  // listen: 벽 사이 쉬는 동안 다음 음을 먼저 들려준다
+  const MISSIONS = [
+    { id: 'm1', icon: '🪜', title: '계단 오르기', desc: '한 칸씩 점점 높게', listen: true, notes: seq(SC, [1,1,1,1,1,1,1,1.5], 1.6, 1.1) },
+    { id: 'm2', icon: '🛝', title: '미끄럼틀', desc: '한 칸씩 점점 낮게', listen: true, notes: seq(SC.slice().reverse(), [1,1,1,1,1,1,1,1.5], 1.5, 1.0) },
+    { id: 'm3', icon: '🦘', title: '점프!', desc: '훌쩍 건너뛰기', listen: true, notes: seq([0,4,7,12,7,4,0,12], [1,1,1,1.5,1,1,1,2], 1.5, 1.0) },
+    { id: 'm4', icon: '🎵', title: '쉬지 않고 이어 부르기', desc: '짧고 긴 막대, 길이까지 맞춰요', listen: false, notes: seq([0,2,4,0,4,5,7,9,11,12], [1,.5,.5,1,1,.5,.5,.5,.5,2], 1.3, 0.12) },
+  ];
+
+  function judgeFrame(sungMidi, targetMidi, tol, octFree) {
+    if (sungMidi == null) return { hit: false, dev: null };
+    const m = octFree ? foldToTarget(sungMidi, targetMidi) : sungMidi;
+    const dev = m - targetMidi;
+    return { hit: Math.abs(dev) <= tol, dev };
+  }
+
+  function starsFor(walls, total, acc) {
+    if (walls / total < CLEAR_RATIO) return 0;
+    if (acc >= 0.85 && walls === total) return 3;
+    if (acc >= 0.7) return 2;
+    return 1;
+  }
+
+
+  // ---- 음정 사다리 ----
+  // 1칸 = 장음계 한 계단 (도→레→미…). 반음 간격은 실제처럼 좁게 그린다
+  const MAJ = [0, 2, 4, 5, 7, 9, 11];
+  const stepSemi = s => 12 * Math.floor(s / 7) + MAJ[((s % 7) + 7) % 7];
+  const LADDER_TOP = 9; // 0(낮은 도) ~ 9(높은 레)
+  function ladderQuestions(rand) {
+    rand = rand || Math.random;
+    // [방향, 칸 수]: 쉬운 것부터. 앞 4문제는 정답 칸을 보여준다
+    const plan = [[1,1],[1,2],[-1,1],[-1,2],[1,2],[-1,2],[1,3],[-1,3],[1,4],[-1,4]];
+    return plan.map(([dir, size], i) => {
+      const lo = dir > 0 ? 0 : size, hi = dir > 0 ? LADDER_TOP - size : LADDER_TOP;
+      const from = lo + Math.floor(rand() * (hi - lo + 1));
+      return { from, to: from + dir * size, dir, size, showTarget: i < 4 };
+    });
+  }
+  function ladderStars(correct, total) { const r = correct / total; return r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0; }
+
+  // 구멍 안에 머문 시간 누적 (벗어나면 천천히 감소)
+  function HoldTracker(need) { this.need = need; this.t = 0; }
+  HoldTracker.prototype.step = function (dt, inBand) { this.t = inBand ? this.t + dt : Math.max(0, this.t - dt * 0.6); return this.t >= this.need; };
+  // 귀로만 맞히기: 같은 높이를 need초 동안 흔들림 spread 이하로 유지하면 그 음을 답으로 확정
+  function StableTracker(need, spread) { this.need = need; this.spread = spread; this.buf = []; this.t = 0; }
+  StableTracker.prototype.reset = function () { this.buf = []; this.t = 0; };
+  StableTracker.prototype.step = function (dt, m) {
+    if (m == null) { this.reset(); return null; }
+    this.buf.push({ m, dt }); this.t += dt;
+    while (this.buf.length > 1 && this.t - this.buf[0].dt >= this.need) this.t -= this.buf.shift().dt;
+    if (this.t >= this.need * 0.98) {
+      const ms = this.buf.map(x => x.m);
+      if (Math.max.apply(null, ms) - Math.min.apply(null, ms) <= this.spread) { ms.sort((a, b) => a - b); return ms[ms.length >> 1]; }
+    }
+    return null;
+  };
+  StableTracker.prototype.progress = function () { return Math.min(1, this.t / this.need); };
+
+  // ---- 화음 퍼즐 ---- (으뜸음 기준 반음)
+  const CHORDS = [
+    { name: '밝은 화음', degs: [0, 4, 7] },
+    { name: '포근한 화음', degs: [5, 9, 12] },
+    { name: '힘찬 화음', degs: [7, 11, 14] },
+    { name: '슬픈 화음', degs: [9, 12, 16] },
+    { name: '신비한 화음', degs: [2, 5, 9] },
+  ];
+  // parts: [{midi(목표), sung(부른 음, 옥타브 접기 전 가능)}] → 각자 오차와 전체 성공 여부
+  function harmonyCheck(parts, tol) {
+    const out = parts.map(p => {
+      if (p.sung == null) return { ok: false, dev: null };
+      const dev = foldToTarget(p.sung, p.midi) - p.midi;
+      return { ok: Math.abs(dev) <= tol, dev };
+    });
+    return { parts: out, ok: out.every(x => x.ok) };
+  }
+  root.RTP = { NOTE_KO, DEG_COLOR, midiToFreq, freqToMidi, noteName, degKo, degColor, detectPitch, foldToTarget, keyFromComfort, DIFF, PASS_RATIO, CLEAR_RATIO, MISSIONS, judgeFrame, starsFor, MAJ, stepSemi, LADDER_TOP, ladderQuestions, ladderStars, HoldTracker, StableTracker, CHORDS, harmonyCheck };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ===================== APP ===================== -->
+<script>
+(function () {
+  const R = window.RTP;
+  const $ = id => document.getElementById(id);
+  const cv = $('c'), g = cv.getContext('2d');
+  const params = new URLSearchParams(location.search);
+  const FONT = '-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('rtp2.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('rtp2.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const cfg = Object.assign({ key: 60, diff: 'easy', octFree: true, listen: true }, store.get('cfg', {}));
+  const progress = store.get('progress', {});
+  const saveCfg = () => store.set('cfg', cfg);
+
+  function bindSeg(id, getter, setter) {
+    const el = $(id);
+    const paint = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', getter(b)));
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setter(b); saveCfg(); paint(); });
+    paint();
+  }
+  bindSeg('segDiff', b => b.dataset.v === cfg.diff, b => cfg.diff = b.dataset.v);
+  bindSeg('segListen', b => (b.dataset.v === '1') === !!cfg.listen, b => cfg.listen = b.dataset.v === '1');
+
+  // ---------- 오디오 ----------
+  let actx = null, analyser = null, buf = null, inputMode = 'mic', simVoice = null, micStream = null;
+  function ensureCtx() {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  async function startMic() {
+    ensureCtx();
+    if (analyser) return;
+    if (params.get('sim')) { makeAnalyser(); inputMode = 'sim'; return; }
+    // 미리 들려주는 소리가 다시 마이크로 들어오지 않도록 에코 제거는 켠다
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    makeAnalyser(); micStream = stream;
+    actx.createMediaStreamSource(stream).connect(analyser);
+    inputMode = 'mic';
+  }
+  function makeAnalyser() { analyser = actx.createAnalyser(); analyser.fftSize = 2048; buf = new Float32Array(analyser.fftSize); }
+  function tone(freq, when, dur, vol) {
+    const o = actx.createOscillator(), o2 = actx.createOscillator(), gn = actx.createGain(), g2 = actx.createGain();
+    o.type = 'triangle'; o.frequency.value = freq; o2.type = 'sine'; o2.frequency.value = freq * 2; g2.gain.value = 0.25;
+    gn.gain.setValueAtTime(0, when);
+    gn.gain.linearRampToValueAtTime(vol, when + 0.03);
+    gn.gain.setValueAtTime(vol, when + Math.max(0.04, dur - 0.12));
+    gn.gain.linearRampToValueAtTime(0, when + dur);
+    o.connect(gn); o2.connect(g2).connect(gn); gn.connect(actx.destination);
+    o.start(when); o2.start(when); o.stop(when + dur + 0.05); o2.stop(when + dur + 0.05);
+  }
+  function sfx(kind) {
+    if (!actx) return;
+    const t = actx.currentTime;
+    if (kind === 'break') {
+      const len = 0.22, nb = actx.createBuffer(1, actx.sampleRate * len, actx.sampleRate), d = nb.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+      const s = actx.createBufferSource(), gn = actx.createGain(), f = actx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = 1500; gn.gain.value = 0.2;
+      s.buffer = nb; s.connect(f).connect(gn).connect(actx.destination); s.start(t);
+    } else if (kind === 'goal') {
+      [0, 4, 7, 12].forEach((d, i) => tone(R.midiToFreq(72 + d), t + i * 0.09, 0.35, 0.1));
+    } else if (kind === 'miss') {
+      tone(130, t, 0.15, 0.08);
+    }
+  }
+  // 테스트용 가상 가수: ?sim=1&detune=cents&oct=±12&skip=i
+  function scheduleSimVoice(m, t0) {
+    const detune = +(params.get('detune') || 0), oct = +(params.get('oct') || 0), skip = +(params.get('skip') || -1);
+    const o = actx.createOscillator(), vib = actx.createOscillator(), vibG = actx.createGain();
+    const f1 = actx.createBiquadFilter(), gn = actx.createGain();
+    o.type = 'sawtooth'; vib.frequency.value = 5.5; vibG.gain.value = 4;
+    vib.connect(vibG).connect(o.frequency);
+    f1.type = 'lowpass'; f1.frequency.value = 1800; f1.Q.value = 2;
+    gn.gain.value = 0;
+    o.connect(f1).connect(gn).connect(analyser);
+    const noise = actx.createBufferSource(), nb = actx.createBuffer(1, actx.sampleRate, actx.sampleRate), nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * 0.02;
+    noise.buffer = nb; noise.loop = true; noise.connect(analyser); noise.start();
+    m.notes.forEach((n, i) => {
+      const f = R.midiToFreq(cfg.key + n.deg + oct) * Math.pow(2, detune / 1200);
+      const a = t0 + n.start + 0.08, b = t0 + n.start + n.dur - 0.05;
+      o.frequency.setValueAtTime(f, a);
+      if (i === skip) return;
+      gn.gain.setValueAtTime(0, a); gn.gain.linearRampToValueAtTime(0.35, a + 0.04);
+      gn.gain.setValueAtTime(0.35, b); gn.gain.linearRampToValueAtTime(0, b + 0.03);
+    });
+    o.start(); vib.start();
+    simVoice = { stop() { try { o.stop(); vib.stop(); noise.stop(); } catch (e) {} } };
+  }
+  // 테스트용: 목소리 맞추기 단계에 일정한 "아~"를 넣는다 (?simcalib=midi)
+  function simCalibVoice(midi) {
+    const o = actx.createOscillator(), f1 = actx.createBiquadFilter(), gn = actx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = R.midiToFreq(midi); f1.type = 'lowpass'; f1.frequency.value = 1800; gn.gain.value = 0.3;
+    o.connect(f1).connect(gn).connect(analyser); o.start(); o.stop(actx.currentTime + 3);
+  }
+
+  // ---------- 음정 추적 ----------
+  const track = { raw: [], midi: null, voicedAt: -1, level: 0, voiced: false };
+  function readPitch(now) {
+    if (!analyser) return;
+    analyser.getFloatTimeDomainData(buf);
+    const r = R.detectPitch(buf, actx.sampleRate);
+    let rms = 0; for (let i = 0; i < buf.length; i += 4) rms += buf[i] * buf[i];
+    track.level = Math.min(1, Math.sqrt(rms / (buf.length / 4)) * 8);
+    if (r && r.clarity > 0.6) {
+      track.raw.push(R.freqToMidi(r.freq)); if (track.raw.length > 5) track.raw.shift();
+      const s = track.raw.slice().sort((a, b) => a - b);
+      track.midi = s[s.length >> 1]; track.voicedAt = now; track.voiced = true;
+    } else if (now - track.voicedAt > 0.12) { track.voiced = false; track.raw.length = 0; }
+  }
+
+  // ---------- 화면 ----------
+  let W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  addEventListener('resize', resize); resize();
+
+  const LEAD = 3.2;
+  let game = null, mode = 'menu', pointerY = null, lastFrame = performance.now();
+  const particles = [], floaters = [];
+
+  function newGame(m) {
+    ensureCtx();
+    game = {
+      m, tol: R.DIFF[cfg.diff], t: -LEAD, t0: actx.currentTime,
+      notes: m.notes.map(n => ({ ...n, midi: cfg.key + n.deg, hit: 0, total: 0, done: false, passed: false })),
+      ballMidi: cfg.key + 4, ballVy: 0, ballRot: 0, shake: 0, trail: [],
+      combo: 0, maxCombo: 0, end: 0, phase: 'play', finishedAt: 0, inHole: false, dev: null, sung: null, firstHint: true,
+    };
+    const last = game.notes[game.notes.length - 1];
+    game.end = last.start + last.dur;
+    const T = game.t0 + LEAD;
+    // 카운트다운 중 첫 소리, 그리고 벽 사이 쉬는 시간마다 다음 소리를 미리 들려준다
+    tone(R.midiToFreq(game.notes[0].midi), game.t0 + 0.5, 1.2, 0.2);
+    if (cfg.listen && m.listen) game.notes.forEach((n, i) => {
+      if (i === 0) return;
+      const prev = game.notes[i - 1], gap = n.start - (prev.start + prev.dur);
+      if (gap >= 0.6) { n.listenAt = prev.start + prev.dur + 0.08; n.listenDur = gap * 0.62; tone(R.midiToFreq(n.midi), T + n.listenAt, n.listenDur, 0.18); }
+    });
+    if (inputMode === 'sim') scheduleSimVoice(m, T);
+    mode = 'play';
+    $('stopBtn').style.display = 'block';
+    window.__rtp.state = 'play';
+  }
+
+  function layout() {
+    const top = 70, bot = H - 30;
+    const lo = cfg.key - 2.5, hi = cfg.key + 14.5;
+    const pps = (bot - top) / (hi - lo);
+    const speed = Math.max(140, Math.min(240, W * 0.19));
+    return { top, bot, lo, hi, pps, speed, bx: Math.max(W < 640 ? 74 : 110, W * 0.26), y: m => top + (hi - m) * pps, m: y => hi - (y - top) / pps };
+  }
+
+  function currentTarget(gm) {
+    for (const n of gm.notes) if (gm.t < n.start + n.dur) return { n, active: gm.t >= n.start };
+    return { n: gm.notes[gm.notes.length - 1], active: false };
+  }
+
+  function update(dt, now) {
+    readPitch(now);
+    if (mode === 'calib') calibStep(dt);
+    if (mode !== 'play' || !game) return;
+    const gm = game, L = layout();
+    gm.t = actx.currentTime - gm.t0 - LEAD;
+    const { n: tgt, active } = currentTarget(gm);
+
+    let sung = null;
+    if (inputMode === 'mouse') { if (pointerY != null) sung = L.m(pointerY); }
+    else if (track.voiced) sung = track.midi;
+    let shown = sung;
+    if (sung != null && cfg.octFree && inputMode !== 'mouse') shown = R.foldToTarget(sung, tgt.midi);
+    if (shown != null) {
+      shown = Math.max(L.lo - 0.5, Math.min(L.hi + 0.5, shown));
+      gm.ballMidi += (shown - gm.ballMidi) * (1 - Math.exp(-dt * 22));
+      gm.ballVy = 0;
+    } else {
+      gm.ballVy += dt * 30;
+      gm.ballMidi = Math.max(L.lo - 0.3, gm.ballMidi - gm.ballVy * dt);
+    }
+    gm.ballRot += dt * 4;
+
+    const jr = R.judgeFrame(sung, tgt.midi, gm.tol, cfg.octFree && inputMode !== 'mouse');
+    gm.inHole = active && jr.hit; gm.dev = jr.dev; gm.sung = sung;
+    if (active && gm.t >= 0) {
+      const grace = Math.min(0.2, tgt.dur * 0.15);
+      if (gm.t >= tgt.start + grace) { tgt.total += dt; if (jr.hit) tgt.hit += dt; }
+      if (!jr.hit) gm.shake = Math.min(1, gm.shake + dt * 5);
+    }
+    gm.shake = Math.max(0, gm.shake - dt * 3);
+    if (gm.t >= -0.2) {
+      gm.trail.push({ t: gm.t, m: gm.ballMidi, hit: gm.inHole, act: active });
+      while (gm.trail.length && gm.trail[0].t < gm.t - 3) gm.trail.shift();
+    }
+
+    for (const n of gm.notes) {
+      if (!n.done && gm.t >= n.start + n.dur) {
+        n.done = true; gm.firstHint = false;
+        const ratio = n.total > 0 ? n.hit / n.total : 0;
+        n.ratio = ratio; n.passed = ratio >= R.PASS_RATIO;
+        if (n.passed) {
+          gm.combo++; gm.maxCombo = Math.max(gm.maxCombo, gm.combo);
+          spawnDebris(L, n); sfx('break');
+          floaters.push({ x: L.bx, y: L.y(n.midi) - 50, text: ratio > 0.85 ? '완벽해요!' : '통과!', col: ratio > 0.85 ? '#ff9f1c' : '#2fbf71', life: 1 });
+        } else {
+          gm.combo = 0; sfx('miss');
+          floaters.push({ x: L.bx, y: L.y(n.midi) - 50, text: '쿵! 괜찮아요', col: '#ef5b5b', life: 1 });
+        }
+      }
+    }
+
+    if (gm.phase === 'play' && gm.t >= gm.end + 0.15) {
+      const walls = gm.notes.filter(n => n.passed).length;
+      const acc = gm.notes.reduce((s, n) => s + n.hit, 0) / Math.max(1e-6, gm.notes.reduce((s, n) => s + n.total, 0));
+      gm.result = { walls, total: gm.notes.length, acc, stars: R.starsFor(walls, gm.notes.length, acc), maxCombo: gm.maxCombo };
+      gm.phase = gm.result.stars > 0 ? 'goal' : 'fail';
+      gm.finishedAt = gm.t;
+      if (gm.phase === 'goal') { sfx('goal'); confetti(); }
+    }
+    if (gm.phase !== 'play' && gm.t - gm.finishedAt > 2.2 && mode === 'play') finish();
+  }
+
+  function spawnDebris(L, n) {
+    const x0 = L.bx - n.dur * L.speed, x1 = L.bx;
+    for (let i = 0; i < 40; i++) particles.push({ x: x0 + Math.random() * (x1 - x0), y: L.top + Math.random() * (L.bot - L.top), vx: (Math.random() - .3) * 240, vy: -Math.random() * 240, s: 6 + Math.random() * 10, r: Math.random() * 6, vr: (Math.random() - .5) * 10, col: Math.random() < .5 ? '#f6a98c' : '#ec9273', life: 1.3 });
+  }
+  function confetti() {
+    const cols = ['#ff6b6b', '#fcc419', '#51cf66', '#339af0', '#cc5de8'];
+    for (let i = 0; i < 140; i++) particles.push({ x: W * 0.7, y: H * 0.4, vx: (Math.random() - .5) * 700, vy: -200 - Math.random() * 500, s: 5 + Math.random() * 6, r: 0, vr: (Math.random() - .5) * 14, col: cols[i % cols.length], life: 2.5 });
+  }
+
+  // ---------- 렌더링 ----------
+  let brickPat = null;
+  function brickPattern() {
+    if (brickPat) return brickPat;
+    const c = document.createElement('canvas'); c.width = 44; c.height = 22;
+    const x = c.getContext('2d');
+    x.fillStyle = '#f6b39a'; x.fillRect(0, 0, 44, 22);
+    x.fillStyle = '#e99a7d';
+    x.fillRect(0, 10, 44, 2); x.fillRect(0, 21, 44, 1); x.fillRect(21, 0, 2, 10); x.fillRect(0, 12, 1, 9); x.fillRect(43, 12, 1, 9);
+    x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(2, 1, 17, 2); x.fillRect(24, 1, 17, 2); x.fillRect(3, 13, 38, 2);
+    brickPat = g.createPattern(c, 'repeat');
+    return brickPat;
+  }
+  function rr(x, y, w, h, r) { g.beginPath(); const rad = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2)); if (g.roundRect) g.roundRect(x, y, w, Math.max(0, h), rad); else g.rect(x, y, w, Math.max(0, h)); }
+
+  function draw(now) {
+    const L = layout();
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#d7efff'); bg.addColorStop(1, '#fff4e6');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.7)';
+    const ct = now / 1000 * 8;
+    [[0.15, 0.18, 1], [0.55, 0.12, 1.3], [0.85, 0.28, .9]].forEach(([fx, fy, s]) => {
+      const x = ((fx * W - ct * s) % (W + 200) + W + 200) % (W + 200) - 100, y = fy * H;
+      g.beginPath(); g.arc(x, y, 22 * s, 0, 7); g.arc(x + 26 * s, y - 10 * s, 28 * s, 0, 7); g.arc(x + 56 * s, y, 22 * s, 0, 7); g.fill();
+    });
+
+    if (game) drawGame(L, now); else drawIdle(now);
+
+    for (const p of particles) {
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.globalAlpha = Math.max(0, Math.min(1, p.life));
+      g.fillStyle = p.col; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore();
+    }
+    for (const f of floaters) {
+      g.globalAlpha = Math.max(0, f.life); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '900 24px ' + FONT; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText(f.text, f.x, f.y);
+      g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); g.textAlign = 'left'; g.globalAlpha = 1;
+    }
+  }
+
+  function drawIdle(now) {
+    const t = now / 1000;
+    drawBall(W * 0.5 + Math.sin(t * .7) * W * 0.3, H * 0.86 + Math.sin(t * 2.2) * 12, t * 2, false, 0);
+  }
+
+  function drawGame(L, now) {
+    const gm = game, t = gm.t, X = s => L.bx + (s - t) * L.speed;
+    const R0 = 16, holeH = gm.tol * L.pps + R0 + 4;
+    const { n: tgt, active } = currentTarget(gm);
+
+    // 왼쪽 높이 사다리: 색 점
+    [0, 2, 4, 5, 7, 9, 11, 12].forEach(d => {
+      const y = L.y(cfg.key + d);
+      g.strokeStyle = 'rgba(80,100,160,.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(30, y); g.lineTo(W, y); g.stroke();
+      g.fillStyle = R.degColor(d); g.globalAlpha = .55; g.beginPath(); g.arc(16, y, 5, 0, 7); g.fill(); g.globalAlpha = 1;
+    });
+
+    // 벽 + 색 막대
+    for (const n of gm.notes) {
+      const x0 = X(n.start), x1 = X(n.start + n.dur);
+      if (x1 < -20 || x0 > W + 20) continue;
+      const yc = L.y(n.midi), y0 = yc - holeH, y1 = yc + holeH, col = R.degColor(n.deg);
+      const broken = n.done && n.passed, isCur = n === tgt;
+      if (!broken) {
+        g.save(); g.globalAlpha = n.done ? 0.35 : 1;
+        for (const [ya, yb] of [[L.top - 10, y0], [y1, L.bot + 10]]) {
+          g.save(); rr(x0, ya, x1 - x0, yb - ya, 10); g.clip();
+          g.translate(x0, 0); g.fillStyle = brickPattern(); g.fillRect(0, ya, x1 - x0, yb - ya); g.restore();
+        }
+        g.restore();
+      }
+      const pulse = isCur && !active ? 0.5 + 0.5 * Math.sin(now / 120) : 0;
+      g.fillStyle = broken ? 'rgba(47,191,113,.15)' : 'rgba(255,255,255,' + (0.6 + pulse * 0.35).toFixed(2) + ')';
+      rr(x0, y0, x1 - x0, y1 - y0, 10); g.fill();
+      g.fillStyle = col; g.globalAlpha = broken ? .35 : 1;
+      rr(x0 + 4, yc - 10, Math.max(6, x1 - x0 - 8), 20, 10); g.fill(); g.globalAlpha = 1;
+      if (active && isCur) {
+        const fx = Math.min(x1 - 4, L.bx);
+        g.fillStyle = 'rgba(255,255,255,.55)';
+        rr(x0 + 4, yc - 10, Math.max(0, fx - x0 - 4), 20, 10); g.fill();
+      }
+      if (x1 - x0 > 40) { g.fillStyle = '#fff'; g.font = '800 13px ' + FONT; g.textBaseline = 'middle'; g.fillText(R.degKo(n.deg), x0 + 12, yc + 1); }
+      if (n.listenAt != null && t >= n.listenAt && t < n.start) {
+        const lx = Math.min(W - 70, Math.max(x0 + 56, L.bx + 80));
+        g.textAlign = 'center'; g.font = '800 15px ' + FONT; g.textBaseline = 'middle';
+        g.fillStyle = 'rgba(255,255,255,.95)'; rr(lx - 58, y0 - 42, 116, 30, 15); g.fill();
+        g.fillStyle = col; g.fillText('👂 들어보세요', lx, y0 - 27); g.textAlign = 'left';
+      }
+    }
+
+    const gx = X(gm.end + 0.9), lastN = gm.notes[gm.notes.length - 1], gy = L.y(lastN.midi);
+    if (gx < W + 80) drawGoal(gx, gy);
+
+    g.lineWidth = 5; g.lineCap = 'round';
+    for (let i = 1; i < gm.trail.length; i++) {
+      const a = gm.trail[i - 1], b = gm.trail[i];
+      g.strokeStyle = !b.act ? 'rgba(120,130,170,.25)' : b.hit ? 'rgba(47,191,113,.85)' : 'rgba(239,91,91,.55)';
+      g.beginPath(); g.moveTo(X(a.t), L.y(a.m)); g.lineTo(X(b.t), L.y(b.m)); g.stroke();
+    }
+
+    let bx = L.bx, by = L.y(gm.ballMidi);
+    if (gm.phase === 'goal') {
+      const k = Math.min(1, (t - gm.finishedAt) / 0.9), e = 1 - Math.pow(1 - k, 3);
+      bx = L.bx + (gx + 30 - L.bx) * e; by = by + (gy - by) * e - Math.sin(k * Math.PI) * 80;
+    }
+    const sh = gm.shake * 3;
+    drawBall(bx + (Math.random() - .5) * sh, by + (Math.random() - .5) * sh, gm.ballRot, gm.inHole, gm.shake);
+
+    if (gm.phase === 'play' && t > -2) drawCoach(L, bx, by, tgt, active);
+
+    if (t < 0) {
+      const c = Math.ceil(-t);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (c <= 3) { g.font = '900 96px ' + FONT; g.lineWidth = 10; g.strokeStyle = '#fff'; g.strokeText(String(c), W / 2, H / 2 - 20); g.fillStyle = '#ff7a59'; g.fillText(String(c), W / 2, H / 2 - 20); }
+      g.font = '800 20px ' + FONT; g.lineWidth = 6; g.strokeStyle = '#fff';
+      const s = '👂 첫 소리를 듣고, 똑같이 "아~"';
+      g.strokeText(s, W / 2, H / 2 + 60); g.fillStyle = '#2b2d42'; g.fillText(s, W / 2, H / 2 + 60);
+      g.textAlign = 'left';
+    }
+
+    if (gm.phase === 'goal' && t - gm.finishedAt > 0.8) bigText('GOAL IN!', '#ff7a59');
+    if (gm.phase === 'fail') bigText('아깝다! 한 번 더?', '#ef5b5b', 44);
+
+    drawHud();
+  }
+
+  // 공 옆 코치: 계이름을 몰라도 "높게/낮게"만 보면 된다
+  function drawCoach(L, bx, by, tgt, active) {
+    const gm = game, ty = L.y(tgt.midi);
+    const off = gm.dev != null && Math.abs(gm.dev) > gm.tol;
+    let msg, col;
+    const listening = !active && tgt.listenAt != null && gm.t >= tgt.listenAt && gm.t < tgt.start;
+    if (listening && (gm.sung == null || !off)) { msg = '쉿! 잘 들어요 👂'; col = '#7a7f99'; }
+    else if (gm.sung == null) { msg = !active ? '곧 시작! 숨 쉬고~' : inputMode === 'mouse' ? '손가락을 위아래로' : '"아~" 소리를 내요'; col = '#7a7f99'; }
+    else if (!off) { msg = active ? '좋아요! 그대로~' : '준비 완료!'; col = '#2fbf71'; }
+    else if (gm.dev > 0) { msg = '▼ 조금 더 낮게'; col = '#339af0'; }
+    else { msg = '▲ 조금 더 높게'; col = '#ff7a59'; }
+    if (off) {
+      const dir = ty < by ? -1 : 1, len = Math.min(Math.abs(ty - by) - 22, 90);
+      if (len > 8) {
+        g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 4; g.lineCap = 'round';
+        const ay0 = by + dir * 22, ay1 = ay0 + dir * len;
+        g.beginPath(); g.moveTo(bx, ay0); g.lineTo(bx, ay1); g.stroke();
+        g.beginPath(); g.moveTo(bx - 9, ay1 - dir * 4); g.lineTo(bx + 9, ay1 - dir * 4); g.lineTo(bx, ay1 + dir * 8); g.closePath(); g.fill();
+      }
+    }
+    // 말풍선은 화살표 반대쪽에
+    const below = off && gm.dev > 0 ? false : off && gm.dev < 0 ? true : false;
+    g.font = '800 16px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(msg).width + 26, cx = Math.max(w / 2 + 6, bx);
+    let cy = below ? by + 44 : by - 44; cy = Math.max(L.top + 20, Math.min(L.bot - 16, cy));
+    g.fillStyle = 'rgba(255,255,255,.96)'; rr(cx - w / 2, cy - 16, w, 32, 16); g.fill();
+    g.fillStyle = col; g.fillText(msg, cx, cy + 1); g.textAlign = 'left';
+    if (gm.firstHint && gm.t > 0) {
+      const s = '공을 하얀 구멍 높이에 맞추면 벽이 부서져요';
+      g.font = '700 15px ' + FONT; g.textAlign = 'center';
+      const sw = g.measureText(s).width + 28;
+      g.fillStyle = 'rgba(255,255,255,.9)'; rr(W / 2 - sw / 2, H - 46, sw, 32, 16); g.fill();
+      g.fillStyle = '#2b2d42'; g.fillText(s, W / 2, H - 29); g.textAlign = 'left';
+    }
+  }
+
+  function bigText(s, col, size) {
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 ' + (size || 76) + 'px ' + FONT;
+    g.lineWidth = 12; g.strokeStyle = '#fff'; g.strokeText(s, W / 2, H * 0.42);
+    g.fillStyle = col; g.fillText(s, W / 2, H * 0.42); g.restore();
+  }
+
+  function drawGoal(x, y) {
+    g.save();
+    g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round';
+    g.shadowColor = 'rgba(0,0,0,.15)'; g.shadowBlur = 6;
+    g.beginPath(); g.moveTo(x, y - 60); g.lineTo(x + 70, y - 60); g.lineTo(x + 70, y + 60); g.lineTo(x, y + 60); g.stroke();
+    g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1;
+    for (let i = 1; i < 7; i++) { g.beginPath(); g.moveTo(x + i * 10, y - 60); g.lineTo(x + i * 10, y + 60); g.stroke(); }
+    for (let j = 1; j < 12; j++) { g.beginPath(); g.moveTo(x, y - 60 + j * 10); g.lineTo(x + 70, y - 60 + j * 10); g.stroke(); }
+    g.fillStyle = '#ff7a59'; g.font = '900 15px ' + FONT; g.textAlign = 'center'; g.fillText('GOAL', x + 35, y - 74); g.textAlign = 'left';
+    g.restore();
+  }
+
+  function drawBall(x, y, rot, glow, hurt) {
+    const r = 16;
+    g.save(); g.translate(x, y);
+    g.shadowColor = glow ? '#2fbf71' : hurt > 0.3 ? '#ef5b5b' : 'rgba(0,0,0,.2)'; g.shadowBlur = glow || hurt > 0.3 ? 22 : 8;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.shadowBlur = 0; g.rotate(rot); g.fillStyle = '#2b2d42';
+    const pent = (cx, cy, s) => { g.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; g.lineTo(cx + Math.cos(a) * s, cy + Math.sin(a) * s); } g.closePath(); g.fill(); };
+    pent(0, 0, 6);
+    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; pent(Math.cos(a) * 14, Math.sin(a) * 14, 4.5); }
+    g.restore();
+  }
+
+  // 상단: 부순 벽을 색 점으로 (숫자 대신)
+  function drawHud() {
+    const gm = game, n = gm.notes.length, r = W < 640 ? 9 : 11, gap = r * 2 + 8;
+    const x0 = W / 2 - (n - 1) * gap / 2, y = 32;
+    g.fillStyle = 'rgba(255,255,255,.8)'; rr(x0 - r - 14, y - r - 9, (n - 1) * gap + 2 * r + 28, 2 * r + 18, r + 9); g.fill();
+    gm.notes.forEach((nt, i) => {
+      const cx = x0 + i * gap;
+      g.beginPath(); g.arc(cx, y, r, 0, 7);
+      if (nt.done) {
+        g.fillStyle = nt.passed ? R.degColor(nt.deg) : '#d0d3e0'; g.fill();
+        if (!nt.passed) { g.fillStyle = '#fff'; g.font = '800 12px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×', cx, y + 1); g.textAlign = 'left'; }
+      } else { g.strokeStyle = R.degColor(nt.deg); g.lineWidth = 3; g.stroke(); }
+    });
+    if (gm.combo >= 2) { g.fillStyle = '#ff9f1c'; g.font = '900 15px ' + FONT; g.textBaseline = 'middle'; g.fillText('🔥' + gm.combo, x0 + (n - 1) * gap + r + 20, y); }
+  }
+
+  // ---------- 목소리 높이 맞추기 ----------
+  const calib = { got: [], voicedT: 0, NEED: 2.0, done: false };
+  function startCalib() {
+    calib.got = []; calib.voicedT = 0; calib.done = false;
+    $('calibMsg').textContent = '기다리고 있어요…'; $('orbCore').textContent = '🎤';
+    $('ring').setAttribute('stroke-dashoffset', '490');
+    show('scrCalib'); mode = 'calib';
+    if (params.get('simcalib')) simCalibVoice(+params.get('simcalib'));
+  }
+  function calibStep(dt) {
+    if (calib.done) return;
+    const core = $('orbCore');
+    core.style.transform = 'scale(' + (1 + track.level * 0.6).toFixed(2) + ')';
+    if (track.voiced) {
+      calib.voicedT += dt; calib.got.push(track.midi);
+      $('calibMsg').textContent = calib.voicedT < calib.NEED * 0.5 ? '좋아요, 계속~' : '거의 다 됐어요!';
+      core.textContent = '😮';
+    } else core.textContent = '🎤';
+    $('ring').setAttribute('stroke-dashoffset', (490 * (1 - Math.min(1, calib.voicedT / calib.NEED))).toFixed(0));
+    if (calib.voicedT >= calib.NEED) {
+      calib.done = true;
+      const s = calib.got.slice().sort((a, b) => a - b), med = s[s.length >> 1];
+      cfg.key = R.keyFromComfort(med); cfg.calibrated = true; saveCfg();
+      $('calibMsg').textContent = '준비 완료! 🎉'; core.textContent = '😊';
+      window.__rtp.calibKey = cfg.key;
+      setTimeout(afterCalib, 800);
+    }
+  }
+  let calibNext = null;
+  function afterCalib() {
+    mode = 'menu';
+    if (calibNext) { const f = calibNext; calibNext = null; f(); return; }
+    if (!progress.m1) { show(''); newGame(R.MISSIONS[0]); } else renderMissions();
+  }
+
+  // ---------- 루프 ----------
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+    update(dt, now / 1000);
+    if (mode === 'ladder') ladderTick(dt); else if (mode === 'harmony') hmTick(dt);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.life -= dt * 0.7;
+      if (p.life <= 0 || p.y > H + 40) particles.splice(i, 1);
+    }
+    for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.y -= 40 * dt; f.life -= dt * 0.9; if (f.life <= 0) floaters.splice(i, 1); }
+    draw(now);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---------- 화면 전환 ----------
+  function show(id) { document.querySelectorAll('.screen,.stagefull').forEach(s => s.classList.toggle('show', s.id === id)); }
+  function unlocked(i) { return i === 0 || (progress[R.MISSIONS[i - 1].id] && progress[R.MISSIONS[i - 1].id].stars > 0) || !!params.get('unlock'); }
+  function renderMissions() {
+    mode = 'menu';
+    const box = $('missionList'); box.innerHTML = '';
+    R.MISSIONS.forEach((m, i) => {
+      const p = progress[m.id], ok = unlocked(i), st = p ? p.stars : 0;
+      const el = document.createElement('div'); el.className = 'stage' + (ok ? '' : ' locked');
+      const dot = document.createElement('div'); dot.className = 'dot';
+      dot.style.background = ok ? R.degColor([0, 4, 7, 11][i]) : '#c9ccd9'; dot.textContent = ok ? m.icon : '🔒';
+      const info = document.createElement('div');
+      const t = document.createElement('div'); t.className = 't'; t.textContent = (i + 1) + '. ' + m.title;
+      const s = document.createElement('div'); s.className = 's';
+      if (ok && st) s.textContent = '★'.repeat(st) + '☆'.repeat(3 - st); else { s.textContent = m.desc; s.style.color = '#7a7f99'; s.style.letterSpacing = '0'; }
+      info.append(t, s);
+      const go = document.createElement('div'); go.className = 'go'; go.textContent = ok ? '▶' : '';
+      el.append(dot, info, go);
+      if (ok) el.addEventListener('click', () => { show(''); newGame(m); });
+      box.append(el);
+    });
+    show('scrMissions');
+  }
+
+  function finish() {
+    const gm = game, r = gm.result;
+    if (simVoice) { simVoice.stop(); simVoice = null; }
+    mode = 'menu'; $('stopBtn').style.display = 'none';
+    const prev = progress[gm.m.id] || { stars: 0, best: 0 };
+    progress[gm.m.id] = { stars: Math.max(prev.stars, r.stars), best: Math.max(prev.best, r.acc) };
+    store.set('progress', progress);
+    $('resTitle').textContent = r.stars > 0 ? 'GOAL IN! 🎉' : '아깝다!';
+    $('resTitle').style.color = r.stars > 0 ? '#ff7a59' : '#ef5b5b';
+    $('resStars').textContent = '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars);
+    $('resMsg').textContent = r.stars === 3 ? '벽 ' + r.total + '개를 모두 부쉈어요. 대단해요!'
+      : r.stars > 0 ? '벽 ' + r.total + '개 중 ' + r.walls + '개를 부쉈어요!'
+      : '벽 ' + r.total + '개 중 ' + r.walls + '개를 부쉈어요. ' + Math.ceil(r.total * R.CLEAR_RATIO) + '개면 골인이에요!';
+    const bars = $('resBars'); bars.innerHTML = '';
+    gm.notes.forEach(n => {
+      const b = document.createElement('div');
+      b.style.height = Math.max(6, (n.ratio || 0) * 100) + '%';
+      b.style.background = n.passed ? R.degColor(n.deg) : '#d0d3e0';
+      const sp = document.createElement('span'); sp.textContent = R.degKo(n.deg); b.append(sp); bars.append(b);
+    });
+    const idx = R.MISSIONS.indexOf(gm.m), next = R.MISSIONS[idx + 1];
+    const canNext = !!next && unlocked(idx + 1);
+    $('btnNext').textContent = canNext ? '다음 ▶' : r.stars > 0 ? '미션 목록' : '↻ 다시 도전';
+    $('btnNext').onclick = () => { if (canNext) { show(''); newGame(next); } else if (r.stars > 0) renderMissions(); else { show(''); newGame(gm.m); } };
+    $('btnRetry').style.display = r.stars > 0 ? '' : 'none';
+    show('scrResult');
+    window.__rtp.state = 'result'; window.__rtp.result = Object.assign({ mission: gm.m.id, perNote: gm.notes.map(n => +(n.ratio || 0).toFixed(3)) }, r);
+  }
+
+  $('btnStart').addEventListener('click', async () => {
+    $('micErr').textContent = '';
+    try { await startMic(); startCalib(); }
+    catch (e) {
+      $('micErr').textContent = location.protocol === 'file:'
+        ? '파일을 바로 열면 브라우저가 마이크를 막아요. 아래 "손가락으로 해보기"를 쓰거나, 웹 주소(localhost 또는 https)로 열어 주세요.'
+        : '마이크를 켤 수 없어요. 주소창 옆 아이콘에서 마이크를 "허용"으로 바꿔 주세요.';
+    }
+  });
+  $('btnMouse').addEventListener('click', () => { ensureCtx(); inputMode = 'mouse'; if (!progress.m1) { show(''); newGame(R.MISSIONS[0]); } else renderMissions(); });
+  $('btnSkipCalib').addEventListener('click', afterCalib);
+  $('btnRecalib').addEventListener('click', async () => { if (inputMode === 'mouse') return; try { await startMic(); startCalib(); } catch (e) {} });
+  $('btnList').addEventListener('click', renderMissions);
+  $('btnRetry').addEventListener('click', () => { show(''); newGame(game.m); });
+  $('stopBtn').addEventListener('click', () => { if (simVoice) { simVoice.stop(); simVoice = null; } game = null; $('stopBtn').style.display = 'none'; renderMissions(); });
+  const setPtr = e => { pointerY = (e.touches ? e.touches[0] : e).clientY; };
+  addEventListener('pointermove', setPtr); addEventListener('pointerdown', setPtr); addEventListener('touchmove', setPtr, { passive: true });
+
+  // =====================================================================
+  //  공통: 마이크 + 처음 한 번 목소리 높이 맞추기
+  // =====================================================================
+  function micErrText() {
+    return location.protocol === 'file:'
+      ? '파일을 바로 열면 브라우저가 마이크를 막아요. localhost 또는 https 주소로 열어 주세요.'
+      : '마이크를 켤 수 없어요. 주소창 옆 아이콘에서 마이크를 "허용"으로 바꿔 주세요.';
+  }
+  async function needMic(next) {
+    $('homeErr').textContent = '';
+    try { await startMic(); } catch (e) { $('homeErr').textContent = micErrText(); show('scrHome'); return; }
+    if (!cfg.calibrated && !params.get('nocalib')) { calibNext = next; startCalib(); } else next();
+  }
+  // 테스트용 가상 가수: 지정한 높이로 dur초 동안 "아~"
+  function simSing(midi, when, dur) {
+    if (inputMode !== 'sim' || midi == null) return;
+    const o = actx.createOscillator(), vib = actx.createOscillator(), vg = actx.createGain(), f = actx.createBiquadFilter(), gn = actx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = R.midiToFreq(midi);
+    vib.frequency.value = 5.5; vg.gain.value = 3; vib.connect(vg).connect(o.frequency);
+    f.type = 'lowpass'; f.frequency.value = 1800; f.Q.value = 2;
+    gn.gain.setValueAtTime(0, when); gn.gain.linearRampToValueAtTime(0.35, when + 0.05);
+    gn.gain.setValueAtTime(0.35, when + dur - 0.05); gn.gain.linearRampToValueAtTime(0, when + dur);
+    o.connect(f).connect(gn).connect(analyser);
+    o.start(when); vib.start(when); o.stop(when + dur + 0.1); vib.stop(when + dur + 0.1);
+  }
+  // 사람 목소리 비슷한 합성음 (녹음이 없을 때 화음 재생용)
+  function voiceTone(midi, when, dur, vol) {
+    const o = actx.createOscillator(), f = actx.createBiquadFilter(), gn = actx.createGain(), vib = actx.createOscillator(), vg = actx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = R.midiToFreq(midi);
+    vib.frequency.value = 5; vg.gain.value = R.midiToFreq(midi) * 0.004; vib.connect(vg).connect(o.frequency);
+    f.type = 'lowpass'; f.frequency.value = 1200;
+    gn.gain.setValueAtTime(0, when); gn.gain.linearRampToValueAtTime(vol, when + 0.15);
+    gn.gain.setValueAtTime(vol, when + dur - 0.3); gn.gain.linearRampToValueAtTime(0, when + dur);
+    o.connect(f).connect(gn).connect(actx.destination);
+    o.start(when); vib.start(when); o.stop(when + dur + 0.1); vib.stop(when + dur + 0.1);
+  }
+  function ding() { const t = actx.currentTime; tone(R.midiToFreq(84), t, 0.15, 0.1); tone(R.midiToFreq(88), t + 0.1, 0.3, 0.1); }
+  const median = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+  let modeTimer = null;
+  const later = (fn, ms) => { clearTimeout(modeTimer); modeTimer = setTimeout(fn, ms); };
+
+  function renderChips(el, res, total, cur) {
+    el.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const c = document.createElement('span');
+      if (res[i] === 'o') { c.className = 'o'; c.textContent = '✓'; }
+      else if (res[i] === 'x') { c.className = 'x'; c.textContent = '×'; }
+      else if (i === cur) c.className = 'cur';
+      el.append(c);
+    }
+  }
+  function showSummary(o) {
+    $('sumTitle').textContent = o.title;
+    $('sumStars').textContent = '★'.repeat(o.stars) + '☆'.repeat(3 - o.stars);
+    $('sumMsg').textContent = o.msg;
+    renderChips($('sumChips'), o.res, o.res.length, -1);
+    $('sumAgain').onclick = o.again;
+    if (o.stars > 0) sfx('goal');
+    show('scrSum'); mode = 'menu';
+  }
+  $('sumHome').addEventListener('click', () => show('scrHome'));
+
+  // =====================================================================
+  //  음정 사다리 (혼자)
+  // =====================================================================
+  const LD = { q: null };
+  const LD_LO = -1.2, LD_HI = R.stepSemi(R.LADDER_TOP) + 1.2;
+  const ldY = semi => ((LD_HI - semi) / (LD_HI - LD_LO) * 100).toFixed(2) + '%';
+  const ldCoach = s => { $('ldCoach').textContent = s; };
+
+  function ladderStart() {
+    Object.assign(LD, { qs: R.ladderQuestions(), i: -1, score: 0, streak: 0, res: [] });
+    $('ldScore').textContent = '0점';
+    show('scrLadder'); mode = 'ladder';
+    ldNext();
+  }
+  function ldNext() {
+    LD.i++;
+    if (LD.i >= LD.qs.length) return ldFinish();
+    const q = LD.q = LD.qs[LD.i];
+    LD.fromMidi = cfg.key + R.stepSemi(q.from); LD.toMidi = cfg.key + R.stepSemi(q.to);
+    const lad = $('ldLadder'), voice = $('ldVoice');
+    lad.querySelectorAll('.rung').forEach(e => e.remove());
+    for (let st = 0; st <= R.LADDER_TOP; st++) {
+      const d = document.createElement('div'); d.className = 'rung'; d.style.top = ldY(R.stepSemi(st)); d.dataset.s = st;
+      const tag = document.createElement('span'); tag.className = 'tag';
+      if (st === q.from) { d.classList.add('start'); tag.textContent = '🎵 시작'; }
+      if (st === q.to && q.showTarget) { d.classList.add('target'); tag.textContent = '❓ 여기'; }
+      d.append(tag); lad.insertBefore(d, voice);
+    }
+    voice.className = 'voice';
+    const dirW = q.dir > 0 ? '위' : '아래';
+    $('ldPrompt').innerHTML = '';
+    const big = document.createTextNode((q.dir > 0 ? '⬆ ' : '⬇ ') + q.size + '칸 ' + dirW);
+    const sm = document.createElement('small');
+    sm.textContent = q.showTarget ? '시작 소리를 듣고, 점선 칸을 "아~"로 맞춰요'
+      : (LD.i === 4 ? '👏 이제 정답 칸은 안 보여요. 귀로만 맞혀요!' : '귀로만! 시작 소리에서 ' + q.size + '칸 ' + dirW + '를 불러요');
+    $('ldPrompt').append(big, sm);
+    renderChips($('ldChips'), LD.res, LD.qs.length, LD.i);
+    LD.hold = new R.HoldTracker(0.8); LD.stable = new R.StableTracker(1.0, 0.6);
+    $('ldHold').style.width = '0';
+    LD.state = 'listen'; LD.singT = 0;
+    ldPlayRef();
+  }
+  function ldPlayRef() {
+    tone(R.midiToFreq(LD.fromMidi), actx.currentTime + 0.05, 1.0, 0.22);
+    LD.mute = 1.3; LD.state = 'listen'; ldCoach('👂 시작 소리를 잘 들어요');
+    LD.stable.reset();
+  }
+  function ldDot(m, cls) {
+    const v = $('ldVoice');
+    if (m == null) { v.classList.remove('on'); return; }
+    const semi = Math.max(LD_LO, Math.min(LD_HI, m - cfg.key));
+    v.style.top = ldY(semi); v.className = 'voice on' + (cls ? ' ' + cls : '');
+  }
+  function ladderTick(dt) {
+    if (!LD.q || LD.state === 'done') return;
+    if (LD.mute > 0) {
+      LD.mute -= dt;
+      if (LD.mute <= 0) {
+        LD.state = 'sing'; ldCoach('🎤 이제 "아~"');
+        const off = params.get('simwrong') ? 2 : 0;
+        simSing(LD.toMidi + off + (+(params.get('simoct') || 0)), actx.currentTime + 0.3, 2.4);
+      }
+      return;
+    }
+    LD.singT += dt;
+    const q = LD.q, m = track.voiced ? R.foldToTarget(track.midi, LD.toMidi) : null;
+    if (q.showTarget) {
+      const dev = m == null ? null : m - LD.toMidi, inBand = dev != null && Math.abs(dev) <= 0.45;
+      ldDot(m, inBand ? 'hit' : '');
+      ldCoach(m == null ? '🎤 "아~" 소리를 내요' : inBand ? '좋아요! 그대로~' : dev > 0 ? '▼ 조금 더 낮게' : '▲ 조금 더 높게');
+      const done = LD.hold.step(dt, inBand);
+      $('ldHold').style.width = (Math.min(1, LD.hold.t / LD.hold.need) * 100) + '%';
+      if (done) return ldJudge(true, m);
+    } else {
+      ldDot(null);
+      const c = LD.stable.step(dt, m);
+      $('ldHold').style.width = (LD.stable.progress() * 100) + '%';
+      ldCoach(m == null ? '🎤 "아~" 소리를 내요' : '듣고 있어요… 그 높이 그대로~');
+      if (c != null) {
+        // 시작 소리를 따라 부른 건 답으로 치지 않는다
+        if (Math.abs(R.foldToTarget(LD.fromMidi, c) - c) <= 0.5 && q.size > 0) { LD.stable.reset(); ldCoach('그건 시작 소리예요! 이제 ' + q.size + '칸 ' + (q.dir > 0 ? '위로' : '아래로')); return; }
+        return ldJudge(Math.abs(c - LD.toMidi) <= 0.5, c);
+      }
+    }
+    if (LD.singT > 9) ldJudge(false, m);
+  }
+  function ldJudge(ok, m) {
+    LD.state = 'done';
+    const rung = $('ldLadder').querySelector('.rung[data-s="' + LD.q.to + '"]');
+    rung.classList.remove('target');
+    if (ok) {
+      LD.streak++;
+      const pts = 100 + Math.max(0, Math.round((9 - LD.singT) * 10)) + (LD.streak >= 3 ? 50 : 0);
+      LD.score += pts; LD.res.push('o');
+      rung.classList.add('ok'); rung.querySelector('.tag').textContent = '✓';
+      ldDot(m, 'hit'); ding();
+      ldCoach('정답! +' + pts + (LD.streak >= 3 ? '  🔥 ' + LD.streak + '연속' : ''));
+      $('ldHold').style.width = '100%';
+      later(ldNext, 1300);
+    } else {
+      LD.streak = 0; LD.res.push('x');
+      rung.classList.add('reveal'); rung.querySelector('.tag').textContent = '정답';
+      ldDot(m, 'bad');
+      ldCoach(m != null ? '아쉬워요! 정답 소리를 들려줄게요' : '정답 소리를 들려줄게요');
+      const t = actx.currentTime + 0.1;
+      tone(R.midiToFreq(LD.fromMidi), t, 0.6, 0.2); tone(R.midiToFreq(LD.toMidi), t + 0.7, 0.9, 0.22);
+      later(ldNext, 2700);
+    }
+    $('ldScore').textContent = LD.score + '점';
+    renderChips($('ldChips'), LD.res, LD.qs.length, -1);
+  }
+  function ldFinish() {
+    const correct = LD.res.filter(x => x === 'o').length, total = LD.qs.length, stars = R.ladderStars(correct, total);
+    window.__rtp.ladder = { correct, total, score: LD.score, res: LD.res.slice() };
+    LD.q = null;
+    showSummary({
+      title: '🪜 ' + total + '문제 중 ' + correct + '개 정답',
+      stars, res: LD.res,
+      msg: LD.score + '점 · ' + (stars === 3 ? '음정 감각이 아주 좋아요!' : stars === 2 ? '귀가 꽤 좋아요. 3칸·4칸만 더 연습해요!' : stars === 1 ? '절반 넘게 맞혔어요. 한 판 더 하면 금방 늘어요!' : '처음엔 다 어려워요. 앞 문제부터 천천히!'),
+      again: ladderStart,
+    });
+  }
+  $('ldReplay').addEventListener('click', () => { if (LD.q && LD.state !== 'done') ldPlayRef(); });
+  $('ldSkip').addEventListener('click', () => { if (LD.q && LD.state !== 'done') ldJudge(false, null); });
+  $('ldExit').addEventListener('click', () => { clearTimeout(modeTimer); LD.q = null; mode = 'menu'; show('scrHome'); });
+
+  // =====================================================================
+  //  화음 퍼즐 (2~3명, 휴대폰 한 대를 돌려가며)
+  // =====================================================================
+  const HM = { on: false };
+  const PCOL = ['#ff6b6b', '#339af0', '#51cf66'];
+  const HM_TOL = 0.45, HM_RANGE = 4; // 미터 위아래 ±4반음
+  const hmCoach = s => { $('hmCoach').textContent = s; };
+  function hmPrompt(playerIdx, text, small) {
+    const el = $('hmPrompt'); el.innerHTML = '';
+    if (playerIdx != null) { const b = document.createElement('span'); b.className = 'player'; b.style.background = PCOL[playerIdx]; b.textContent = '🙋 ' + (playerIdx + 1) + '번'; el.append(b, document.createTextNode(' ')); }
+    el.append(document.createTextNode(text));
+    if (small) { const s = document.createElement('small'); s.textContent = small; el.append(s); }
+  }
+  function hmGo(label, fn, primary) { const b = $('hmGo'); b.style.display = label ? '' : 'none'; b.textContent = label || ''; b.className = primary === false ? '' : 'primary'; HM.go = fn; }
+  $('hmGo').addEventListener('click', () => { if (HM.go) { const f = HM.go; HM.go = null; f(); } });
+
+  function hmStart(n) {
+    Object.assign(HM, { on: true, n, round: -1, res: [] });
+    show('scrHarmony'); mode = 'harmony';
+    hmNextRound();
+  }
+  function hmNextRound(retry) {
+    if (!retry) HM.round++;
+    if (HM.round >= R.CHORDS.length) return hmFinish();
+    const ch = HM.chord = R.CHORDS[HM.round];
+    const idx = HM.n === 3 ? [0, 1, 2] : [1, 2]; // 2명이면 맨 아래 소리는 기계가 깔아준다
+    HM.parts = idx.map((ci, pi) => ({ player: pi, midi: cfg.key + ch.degs[ci], sung: null, vals: [], buf: null }));
+    HM.turn = -1;
+    $('hmRound').textContent = '문 ' + (HM.round + 1) + ' / ' + R.CHORDS.length;
+    $('hmChord').textContent = ch.name;
+    const door = $('hmDoor'); door.className = 'door';
+    const locks = $('hmLocks'); locks.innerHTML = '';
+    HM.parts.forEach(p => { const l = document.createElement('div'); l.className = 'lock'; l.style.borderColor = PCOL[p.player]; l.textContent = '🔒'; locks.append(l); });
+    hmNextTurn();
+  }
+  function hmLock(i) { return $('hmLocks').children[i]; }
+  function hmNextTurn() {
+    HM.turn++;
+    if (HM.turn >= HM.parts.length) return hmReveal();
+    const p = HM.parts[HM.turn];
+    HM.state = 'pass';
+    $('hmMeter').style.display = ''; $('hmHoldWrap').style.display = ''; $('hmReplay').style.display = 'none';
+    $('hmVoice').className = 'voice'; $('hmHold').style.width = '0';
+    $('hmBand').style.height = (HM_TOL * 2 / (HM_RANGE * 2) * 100) + '%';
+    hmPrompt(p.player, ' 차례예요', HM.turn === 0 && HM.round === 0 ? '준비되면 버튼을 누르고, 들리는 소리를 따라 "아~"' : '휴대폰을 받았으면 눌러요');
+    hmCoach('');
+    hmGo('🎤 준비됐어요', hmListen);
+    if (inputMode === 'sim') later(() => { if (HM.go === hmListen) { HM.go = null; hmListen(); } }, 300);
+  }
+  function hmListen() {
+    const p = HM.parts[HM.turn];
+    hmGo(null);
+    $('hmReplay').style.display = '';
+    tone(R.midiToFreq(p.midi), actx.currentTime + 0.05, 1.2, 0.22);
+    HM.mute = 1.45; HM.state = 'listen'; HM.singT = 0; HM.hold = new R.HoldTracker(1.2);
+    hmPrompt(p.player, ' 내 소리를 들어요', '똑같은 높이로 "아~" 하면 초록 칸에 공이 들어가요');
+    hmCoach('👂 잘 들어요');
+  }
+  function recStart(p) {
+    if (!micStream || !window.MediaRecorder) return;
+    try {
+      const r = new MediaRecorder(micStream), chunks = [];
+      r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      r.onstop = async () => { try { const b = new Blob(chunks, { type: r.mimeType }); p.buf = await actx.decodeAudioData(await b.arrayBuffer()); } catch (e) { p.buf = null; } };
+      p.recT0 = actx.currentTime; r.start(); p.rec = r;
+    } catch (e) { p.rec = null; }
+  }
+  function recStop(p) { if (p.rec && p.rec.state !== 'inactive') setTimeout(() => { try { p.rec.stop(); } catch (e) {} }, 250); }
+  function hmTick(dt) {
+    if (!HM.on) return;
+    if (HM.state === 'listen') {
+      HM.mute -= dt;
+      if (HM.mute <= 0) {
+        const p = HM.parts[HM.turn];
+        HM.state = 'sing'; hmCoach('🎤 지금 "아~"');
+        recStart(p);
+        const bad = params.get('simbad') != null && +params.get('simbad') === p.player ? 1 : 0;
+        simSing(p.midi + bad + (p.player === 1 ? -12 : 0), actx.currentTime + 0.3, 2.4); // 2번은 한 옥타브 아래로(남녀 섞인 상황)
+      }
+      return;
+    }
+    if (HM.state !== 'sing') return;
+    const p = HM.parts[HM.turn];
+    HM.singT += dt;
+    const m = track.voiced ? R.foldToTarget(track.midi, p.midi) : null, dev = m == null ? null : m - p.midi;
+    const inBand = dev != null && Math.abs(dev) <= HM_TOL, v = $('hmVoice');
+    if (m == null) v.className = 'voice';
+    else { v.className = 'voice on' + (inBand ? ' hit' : ''); v.style.top = (50 - Math.max(-HM_RANGE, Math.min(HM_RANGE, dev)) / (HM_RANGE * 2) * 100) + '%'; }
+    if (track.voiced) { p.vals.push(track.midi); if (p.vals.length > 50) p.vals.shift(); }
+    hmCoach(m == null ? '🎤 "아~" 소리를 내요' : inBand ? '좋아요! 그대로~' : dev > 0 ? '▼ 조금 더 낮게' : '▲ 조금 더 높게');
+    const done = HM.hold.step(dt, inBand);
+    $('hmHold').style.width = (Math.min(1, HM.hold.t / HM.hold.need) * 100) + '%';
+    if (done || HM.singT > 10) {
+      HM.state = 'locked';
+      p.sung = p.vals.length ? median(p.vals.slice(-40)) : null;
+      p.holdT = actx.currentTime - Math.min(HM.singT, HM.hold.need + 0.2);
+      recStop(p);
+      const l = hmLock(HM.turn); l.style.background = PCOL[p.player]; l.textContent = done ? '♪' : '…';
+      if (done) ding();
+      hmCoach(done ? '잠금 해제! 🎵' : '시간 끝! 다음 사람으로');
+      $('hmReplay').style.display = 'none';
+      later(hmNextTurn, 900);
+    }
+  }
+  function hmReveal() {
+    HM.state = 'reveal';
+    $('hmMeter').style.display = 'none'; $('hmHoldWrap').style.display = 'none'; $('hmReplay').style.display = 'none';
+    $('hmDoor').className = 'door big';
+    hmPrompt(null, '두구두구…', '모두의 목소리를 합쳐 볼게요!');
+    hmCoach(''); hmGo(null);
+    later(hmPlayChord, 900); // 녹음 디코딩 기다림
+  }
+  function hmPlayChord() {
+    const when = actx.currentTime + 0.1, DUR = 2.2;
+    HM.parts.forEach(p => {
+      if (p.buf) {
+        const src = actx.createBufferSource(), gn = actx.createGain();
+        src.buffer = p.buf;
+        const off = Math.max(0, Math.min(p.buf.duration - 0.5, p.holdT - p.recT0));
+        gn.gain.setValueAtTime(0, when); gn.gain.linearRampToValueAtTime(1, when + 0.08);
+        gn.gain.setValueAtTime(1, when + DUR - 0.3); gn.gain.linearRampToValueAtTime(0, when + DUR);
+        src.connect(gn).connect(actx.destination); src.start(when, off, DUR);
+      } else if (p.sung != null) {
+        voiceTone(R.foldToTarget(p.sung, p.midi), when, DUR, 0.12);
+      }
+    });
+    if (HM.n === 2) voiceTone(cfg.key + HM.chord.degs[0] - 12, when, DUR, 0.1);
+    later(hmVerdict, (DUR + 0.2) * 1000);
+  }
+  function hmVerdict() {
+    const chk = R.harmonyCheck(HM.parts, HM_TOL);
+    HM.lastCheck = chk;
+    if (chk.ok) {
+      HM.res.push('o');
+      $('hmDoor').classList.add('open'); sfx('goal');
+      hmPrompt(null, '🎉 문이 열렸어요!', HM.chord.name + ' 완성');
+      hmGo(HM.round + 1 >= R.CHORDS.length ? '결과 보기 ▶' : '다음 문 ▶', () => hmNextRound());
+    } else {
+      HM.res.push('x');
+      const who = [];
+      chk.parts.forEach((r, i) => {
+        if (r.ok) return;
+        hmLock(i).classList.add('bad');
+        const n = (HM.parts[i].player + 1) + '번';
+        who.push(r.dev == null ? n + ' 소리가 안 들렸어요' : n + '이 조금 ' + (r.dev > 0 ? '높았어요' : '낮았어요'));
+      });
+      hmPrompt(null, '😵 삐걱! 문이 안 열렸어요', who.join(' · '));
+      // 원래 어떻게 들려야 하는지 들려준다
+      const t = actx.currentTime + 0.3;
+      HM.parts.forEach(p => voiceTone(p.midi, t, 1.6, 0.1));
+      if (HM.n === 2) voiceTone(cfg.key + HM.chord.degs[0] - 12, t, 1.6, 0.08);
+      hmCoach('👂 원래는 이런 소리예요');
+      hmGo('↻ 이 문 다시', () => hmNextRound(true));
+      $('hmReplay').style.display = '';
+      $('hmReplay').textContent = '다음 문 ▶';
+      $('hmReplay').onclick = () => { $('hmReplay').onclick = null; $('hmReplay').textContent = '🔊 내 소리 다시'; HM.res.length && hmNextRound(); };
+    }
+    HM.state = 'verdict';
+    if (inputMode === 'sim') later(() => { if (chk.ok) HM.go && (HM.go = null, hmNextRound()); else { $('hmReplay').onclick = null; $('hmReplay').textContent = '🔊 내 소리 다시'; HM.go = null; hmNextRound(); } }, 1600);
+  }
+  function hmFinish() {
+    const opened = HM.res.filter(x => x === 'o').length, total = R.CHORDS.length;
+    const stars = opened >= 5 ? 3 : opened >= 4 ? 2 : opened >= 3 ? 1 : 0;
+    window.__rtp.harmony = { opened, total, res: HM.res.slice(), n: HM.n };
+    HM.on = false;
+    showSummary({
+      title: '🎶 문 ' + total + '개 중 ' + opened + '개 열림',
+      stars, res: HM.res,
+      msg: stars === 3 ? '완벽한 하모니! 합창단 해도 되겠어요' : stars > 0 ? '좋은 팀워크예요! 안 열린 문에 다시 도전해 봐요' : '화음은 원래 어려워요. 한 명씩 천천히!',
+      again: () => hmStart(HM.n),
+    });
+  }
+  $('hmReplay').addEventListener('click', () => {
+    if ($('hmReplay').onclick) return; // 판정 화면에서는 '다음 문' 버튼으로 쓰인다
+    if (HM.on && (HM.state === 'sing' || HM.state === 'listen')) { tone(R.midiToFreq(HM.parts[HM.turn].midi), actx.currentTime + 0.05, 1.2, 0.22); HM.state = 'listen'; HM.mute = 1.45; hmCoach('👂 잘 들어요'); }
+  });
+  $('hmExit').addEventListener('click', () => { clearTimeout(modeTimer); HM.on = false; mode = 'menu'; show('scrHome'); });
+  document.querySelectorAll('#scrHmSetup .pcount button').forEach(b => b.addEventListener('click', () => hmStart(+b.dataset.n)));
+  $('hmSetupBack').addEventListener('click', () => show('scrHome'));
+
+  // 홈 버튼
+  document.querySelectorAll('#scrHome .mode').forEach(el => el.addEventListener('click', () => {
+    const md = el.dataset.mode;
+    needMic(md === 'ladder' ? ladderStart : () => show('scrHmSetup'));
+  }));
+  $('btnWall').addEventListener('click', () => show('scrStart'));
+  $('btnStartBack').addEventListener('click', () => show('scrHome'));
+
+  window.__rtp = { state: 'menu', result: null, calibKey: null, cfg, start: async (id) => { await startMic(); const m = R.MISSIONS.find(x => x.id === id); show(''); newGame(m); } };
+})();
+</script>
+</body>
+</html>
