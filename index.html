@@ -108,6 +108,30 @@
   .pcount { display:flex; gap:10px; margin:6px 0 18px; }
   .pcount button { flex:1; font-size:22px; padding:18px; }
   .how { text-align:left; background:#f7f5fd; border-radius:16px; padding:12px 16px; font-size:15px; line-height:1.7; color:var(--ink); margin-bottom:16px; }
+
+  /* ---- 🎹 듣고 맞히기 ---- */
+  .keys { display:flex; gap:6px; align-items:flex-end; width:min(520px,100%); height:min(40vh,300px); margin-top:auto; min-height:0; }
+  .key { flex:1; min-width:0; border-radius:14px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; padding:0 0 12px; color:#fff; font-weight:900; font-size:19px; cursor:pointer; box-shadow:0 5px 0 rgba(0,0,0,.15); transition:transform .08s, opacity .2s; border:0; text-shadow:0 1px 2px rgba(0,0,0,.25); touch-action:manipulation; }
+  .key:active { transform:translateY(4px); box-shadow:0 1px 0 rgba(0,0,0,.15); }
+  .key.off { opacity:.15; pointer-events:none; }
+  .key.right { box-shadow:0 0 0 4px #fff, 0 0 24px 8px #2fbf71; opacity:1; }
+  .key.wrong { animation:shake .35s; }
+  .key small { font-size:10px; font-weight:700; }
+  @keyframes shake { 20%{transform:translateX(-6px)} 60%{transform:translateX(6px)} }
+  .bubble { width:120px; height:120px; border-radius:50%; background:linear-gradient(135deg,#ffd66b,#ff9a6b); display:flex; align-items:center; justify-content:center; font-size:52px; margin:22px auto 4px; box-shadow:0 10px 24px rgba(255,122,89,.35); cursor:pointer; flex:none; }
+  .bubble.play { animation:pulse .45s ease-in-out infinite alternate; }
+  @keyframes pulse { to { transform:scale(1.13); } }
+  .duel { padding:0; justify-content:space-between; }
+  .half { width:100%; flex:1; display:flex; flex-direction:column; align-items:center; padding:12px 12px 14px; gap:6px; min-height:0; }
+  .half.top { transform:rotate(180deg); background:rgba(51,154,240,.10); }
+  .half.bottom { background:rgba(255,107,107,.10); }
+  .half .keys { height:auto; flex:1; margin-top:4px; }
+  .half .hd { display:flex; justify-content:space-between; align-items:center; width:min(520px,100%); font-weight:900; font-size:17px; }
+  .half .hd b { letter-spacing:2px; }
+  .half .msg { font-weight:800; font-size:17px; min-height:24px; }
+  .mid { display:flex; align-items:center; gap:12px; padding:6px 14px; width:100%; justify-content:center; font-weight:800; font-size:15px; flex:none; }
+  .mid .bubble { width:54px; height:54px; font-size:24px; margin:0; }
+  .mid .link { text-decoration:none; font-size:20px; padding:4px 8px; }
   @media (max-width:640px) { #stopBtn { top:auto; bottom:14px; } }
   .err { color:var(--bad); font-size:14px; margin-top:10px; line-height:1.5; }
 </style>
@@ -122,12 +146,45 @@
     <h1>음<span>앗!</span></h1>
     <p class="sub" style="margin-bottom:16px">귀로 듣고, 목소리로 맞히는 음감 게임</p>
     <div class="modes">
+      <div class="mode" data-mode="ear"><div class="ic" style="background:#ffe3d8">🎹</div><div><div class="t">음 맞히기<span class="who">혼자</span></div><div class="d">"도" 다음에 나오는 소리를 듣고<br>맞는 건반을 눌러요</div></div></div>
+      <div class="mode" data-mode="duel"><div class="ic" style="background:#dceeff">⚔️</div><div><div class="t">둘이 대결<span class="who" style="background:#339af0">2명</span></div><div class="d">휴대폰을 사이에 놓고 마주 앉아<br>먼저 맞히는 사람이 1점!</div></div></div>
+    </div>
+    <p class="sub" style="font-size:13px;margin:10px 0 0">🔈 소리를 켜고 해주세요</p>
+    <button class="link" id="btnVoice">🎤 목소리로 하는 게임 (마이크 필요)</button>
+  </div>
+</div>
+
+<!-- 목소리 게임 모음 (마이크) -->
+<div class="screen" id="scrVoice">
+  <div class="panel">
+    <h2>목소리로 하는 게임</h2>
+    <p class="sub" style="margin-bottom:14px">마이크를 허용해야 해요</p>
+    <div class="modes">
       <div class="mode" data-mode="ladder"><div class="ic" style="background:#ffe3d8">🪜</div><div><div class="t">음정 사다리<span class="who">혼자</span></div><div class="d">들려준 소리에서 "2칸 위"처럼<br>몇 칸 떨어진 소리를 불러 맞혀요</div></div></div>
       <div class="mode" data-mode="harmony"><div class="ic" style="background:#dceeff">🎶</div><div><div class="t">화음 퍼즐<span class="who" style="background:#339af0">2~3명</span></div><div class="d">한 사람씩 자기 소리를 쌓아요.<br>모두 맞으면 화음이 울리고 문이 열려요</div></div></div>
     </div>
     <button class="link" id="btnWall">목소리로 벽 넘기 (예전 게임)</button>
     <div class="err" id="homeErr"></div>
+    <br><button class="link" id="voiceBack">← 처음으로</button>
   </div>
+</div>
+
+<!-- 🎹 음 맞히기 -->
+<div class="stagefull" id="scrEar">
+  <div class="topbar"><button class="link" id="earExit">✕</button><div id="earScore">0점</div></div>
+  <div class="chips" id="earChips"></div>
+  <div class="bubble" id="earBubble">🔊</div>
+  <div class="prompt" id="earPrompt"></div>
+  <div class="coach" id="earCoach"></div>
+  <div class="keys" id="earKeys"></div>
+  <div class="btnrow"><button id="earDo">"도" 듣기</button><button id="earAgain">🔊 다시 듣기</button></div>
+</div>
+
+<!-- ⚔️ 둘이 대결 -->
+<div class="stagefull duel" id="scrDuel">
+  <div class="half top"><div class="hd"><span>🔵 위 사람</span><b id="duScore2"></b></div><div class="msg" id="duMsg2"></div><div class="keys" id="duKeys2"></div></div>
+  <div class="mid"><button class="link" id="duExit">✕</button><div class="bubble" id="duBubble">🔊</div><span id="duMid"></span></div>
+  <div class="half bottom"><div class="hd"><span>🔴 아래 사람</span><b id="duScore1"></b></div><div class="msg" id="duMsg1"></div><div class="keys" id="duKeys1"></div></div>
 </div>
 
 <!-- 음정 사다리 -->
@@ -138,7 +195,7 @@
   <div class="ladder" id="ldLadder"><div class="voice" id="ldVoice">🙂</div></div>
   <div class="holdbar"><i id="ldHold"></i></div>
   <div class="coach" id="ldCoach"></div>
-  <div class="btnrow"><button id="ldReplay">🔊 시작 소리 다시</button><button id="ldSkip">모르겠어요</button></div>
+  <div class="btnrow"><button id="ldReplay">🔊 시작 소리 다시</button><button id="ldHint">💡 정답 소리 듣기</button><button id="ldSkip">넘어가기</button></div>
 </div>
 
 <!-- 화음 퍼즐: 인원 선택 -->
@@ -329,11 +386,11 @@
   function ladderQuestions(rand) {
     rand = rand || Math.random;
     // [방향, 칸 수]: 쉬운 것부터. 앞 4문제는 정답 칸을 보여준다
-    const plan = [[1,1],[1,2],[-1,1],[-1,2],[1,2],[-1,2],[1,3],[-1,3],[1,4],[-1,4]];
+    const plan = [[1,1],[1,1],[-1,1],[-1,1],[1,2],[-1,2],[1,2],[1,1],[-1,1],[1,2]];
     return plan.map(([dir, size], i) => {
       const lo = dir > 0 ? 0 : size, hi = dir > 0 ? LADDER_TOP - size : LADDER_TOP;
       const from = lo + Math.floor(rand() * (hi - lo + 1));
-      return { from, to: from + dir * size, dir, size, showTarget: i < 4 };
+      return { from, to: from + dir * size, dir, size, showTarget: i < 7 };
     });
   }
   function ladderStars(correct, total) { const r = correct / total; return r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0; }
@@ -373,7 +430,19 @@
     });
     return { parts: out, ok: out.every(x => x.ok) };
   }
-  root.RTP = { NOTE_KO, DEG_COLOR, midiToFreq, freqToMidi, noteName, degKo, degColor, detectPitch, foldToTarget, keyFromComfort, DIFF, PASS_RATIO, CLEAR_RATIO, MISSIONS, judgeFrame, starsFor, MAJ, stepSemi, LADDER_TOP, ladderQuestions, ladderStars, HoldTracker, StableTracker, CHORDS, harmonyCheck };
+
+  // ---- 🎹 듣고 맞히기 ----
+  const EAR_SETS = [[0, 4, 7], [0, 2, 4, 5, 7], [0, 2, 4, 5, 7, 9, 11, 12]];
+  function earQuestions(n, rand) {
+    rand = rand || Math.random; const out = []; let prev = null;
+    for (let i = 0; i < n; i++) {
+      const set = EAR_SETS[i < 3 ? 0 : i < 6 ? 1 : 2]; let d, guard = 0;
+      do { d = set[Math.floor(rand() * set.length)]; guard++; } while (guard < 50 && (d === prev || (d === 0 && rand() < 0.6)));
+      prev = d; out.push({ deg: d, set });
+    }
+    return out;
+  }
+  root.RTP = { NOTE_KO, DEG_COLOR, midiToFreq, freqToMidi, noteName, degKo, degColor, detectPitch, foldToTarget, keyFromComfort, DIFF, PASS_RATIO, CLEAR_RATIO, MISSIONS, judgeFrame, starsFor, MAJ, stepSemi, LADDER_TOP, ladderQuestions, ladderStars, HoldTracker, StableTracker, CHORDS, harmonyCheck, EAR_SETS, earQuestions };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 
@@ -969,7 +1038,7 @@
   }
   async function needMic(next) {
     $('homeErr').textContent = '';
-    try { await startMic(); } catch (e) { window.__micErr = e && e.name; $('homeErr').textContent = micErrText(e); show('scrHome'); return; }
+    try { await startMic(); } catch (e) { window.__micErr = e && e.name; $('homeErr').textContent = micErrText(e); show('scrVoice'); return; }
     if (!cfg.calibrated && !params.get('nocalib')) { calibNext = next; startCalib(); } else next();
   }
   // 테스트용 가상 가수: 지정한 높이로 dur초 동안 "아~"
@@ -1055,10 +1124,10 @@
     const big = document.createTextNode((q.dir > 0 ? '⬆ ' : '⬇ ') + q.size + '칸 ' + dirW);
     const sm = document.createElement('small');
     sm.textContent = q.showTarget ? '시작 소리를 듣고, 점선 칸을 "아~"로 맞춰요'
-      : (LD.i === 4 ? '👏 이제 정답 칸은 안 보여요. 귀로만 맞혀요!' : '귀로만! 시작 소리에서 ' + q.size + '칸 ' + dirW + '를 불러요');
+      : (LD.i === 7 ? '👏 마지막 3문제는 귀로만! 틀려도 괜찮아요' : '귀로만! 시작 소리에서 ' + q.size + '칸 ' + dirW + '를 불러요');
     $('ldPrompt').append(big, sm);
     renderChips($('ldChips'), LD.res, LD.qs.length, LD.i);
-    LD.hold = new R.HoldTracker(0.8); LD.stable = new R.StableTracker(1.0, 0.6);
+    LD.hold = new R.HoldTracker(0.6); LD.stable = new R.StableTracker(0.8, 0.8);
     $('ldHold').style.width = '0';
     LD.state = 'listen'; LD.singT = 0;
     ldPlayRef();
@@ -1066,6 +1135,8 @@
   function ldPlayRef() {
     tone(R.midiToFreq(LD.fromMidi), actx.currentTime + 0.05, 1.0, 0.22);
     LD.mute = 1.3; LD.state = 'listen'; ldCoach('👂 시작 소리를 잘 들어요');
+    if (LD.q && LD.q.showTarget) tone(R.midiToFreq(LD.toMidi), actx.currentTime + 1.15, 0.8, 0.12); // 쉬운 문제는 정답 소리도 살짝 들려준다
+    if (LD.q && LD.q.showTarget) LD.mute = 2.1;
     LD.stable.reset();
   }
   function ldDot(m, cls) {
@@ -1088,7 +1159,7 @@
     LD.singT += dt;
     const q = LD.q, m = track.voiced ? R.foldToTarget(track.midi, LD.toMidi) : null;
     if (q.showTarget) {
-      const dev = m == null ? null : m - LD.toMidi, inBand = dev != null && Math.abs(dev) <= 0.45;
+      const dev = m == null ? null : m - LD.toMidi, inBand = dev != null && Math.abs(dev) <= 0.7;
       ldDot(m, inBand ? 'hit' : '');
       ldCoach(m == null ? '🎤 "아~" 소리를 내요' : inBand ? '좋아요! 그대로~' : dev > 0 ? '▼ 조금 더 낮게' : '▲ 조금 더 높게');
       const done = LD.hold.step(dt, inBand);
@@ -1102,10 +1173,10 @@
       if (c != null) {
         // 시작 소리를 따라 부른 건 답으로 치지 않는다
         if (Math.abs(R.foldToTarget(LD.fromMidi, c) - c) <= 0.5 && q.size > 0) { LD.stable.reset(); ldCoach('그건 시작 소리예요! 이제 ' + q.size + '칸 ' + (q.dir > 0 ? '위로' : '아래로')); return; }
-        return ldJudge(Math.abs(c - LD.toMidi) <= 0.5, c);
+        return ldJudge(Math.abs(c - LD.toMidi) <= 0.7, c);
       }
     }
-    if (LD.singT > 9) ldJudge(false, m);
+    if (LD.singT > 14) ldJudge(false, m);
   }
   function ldJudge(ok, m) {
     LD.state = 'done';
@@ -1144,6 +1215,7 @@
     });
   }
   $('ldReplay').addEventListener('click', () => { if (LD.q && LD.state !== 'done') ldPlayRef(); });
+  $('ldHint').addEventListener('click', () => { if (LD.q && LD.state !== 'done') { tone(R.midiToFreq(LD.toMidi), actx.currentTime + 0.05, 1.0, 0.22); LD.mute = 1.2; LD.state = 'listen'; LD.stable.reset(); ldCoach('👂 이 소리를 따라 해요'); } });
   $('ldSkip').addEventListener('click', () => { if (LD.q && LD.state !== 'done') ldJudge(false, null); });
   $('ldExit').addEventListener('click', () => { clearTimeout(modeTimer); LD.q = null; mode = 'menu'; show('scrHome'); });
 
@@ -1152,7 +1224,7 @@
   // =====================================================================
   const HM = { on: false };
   const PCOL = ['#ff6b6b', '#339af0', '#51cf66'];
-  const HM_TOL = 0.45, HM_RANGE = 4; // 미터 위아래 ±4반음
+  const HM_TOL = 0.7, HM_RANGE = 4; // 미터 위아래 ±4반음
   const hmCoach = s => { $('hmCoach').textContent = s; };
   function hmPrompt(playerIdx, text, small) {
     const el = $('hmPrompt'); el.innerHTML = '';
@@ -1201,8 +1273,8 @@
     hmGo(null);
     $('hmReplay').style.display = '';
     tone(R.midiToFreq(p.midi), actx.currentTime + 0.05, 1.2, 0.22);
-    HM.mute = 1.45; HM.state = 'listen'; HM.singT = 0; HM.hold = new R.HoldTracker(1.2);
-    hmPrompt(p.player, ' 내 소리를 들어요', '똑같은 높이로 "아~" 하면 초록 칸에 공이 들어가요');
+    HM.mute = 1.45; HM.state = 'listen'; HM.singT = 0; HM.hold = new R.HoldTracker(0.8);
+    hmPrompt(p.player, ' 내 소리를 들어요', '들은 소리를 똑같이 "아~" 하면 초록 칸에 들어가요');
     hmCoach('👂 잘 들어요');
   }
   function recStart(p) {
@@ -1239,7 +1311,7 @@
     hmCoach(m == null ? '🎤 "아~" 소리를 내요' : inBand ? '좋아요! 그대로~' : dev > 0 ? '▼ 조금 더 낮게' : '▲ 조금 더 높게');
     const done = HM.hold.step(dt, inBand);
     $('hmHold').style.width = (Math.min(1, HM.hold.t / HM.hold.need) * 100) + '%';
-    if (done || HM.singT > 10) {
+    if (done || HM.singT > 14) {
       HM.state = 'locked';
       p.sung = p.vals.length ? median(p.vals.slice(-40)) : null;
       p.holdT = actx.currentTime - Math.min(HM.singT, HM.hold.need + 0.2);
@@ -1328,12 +1400,208 @@
   $('hmSetupBack').addEventListener('click', () => show('scrHome'));
 
   // 홈 버튼
-  document.querySelectorAll('#scrHome .mode').forEach(el => el.addEventListener('click', () => {
+  document.querySelectorAll('#scrVoice .mode').forEach(el => el.addEventListener('click', () => {
     const md = el.dataset.mode;
     needMic(md === 'ladder' ? ladderStart : () => show('scrHmSetup'));
   }));
   $('btnWall').addEventListener('click', () => show('scrStart'));
   $('btnStartBack').addEventListener('click', () => show('scrHome'));
+
+  // =====================================================================
+  //  🎹 마이크 없이: 듣고 건반 누르기
+  // =====================================================================
+  const EAR_KEY = 60; // 가운데 도
+  let iosUnlocked = false;
+  // 아이폰 무음 스위치가 켜져 있어도 소리가 나도록, 무음 <audio>를 함께 재생해 '미디어' 소리로 전환
+  function unlockIOS() {
+    if (iosUnlocked) return; iosUnlocked = true;
+    try {
+      const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+      const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+      b.fill(128, 44);
+      const a = document.createElement('audio'); a.setAttribute('playsinline', ''); a.loop = true;
+      a.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); a.play().catch(() => {});
+    } catch (e) {}
+  }
+  // 실로폰 같은 소리
+  function pluck(midi, when, dur, vol) {
+    const f = R.midiToFreq(midi), out = actx.createGain();
+    out.gain.setValueAtTime(0, when); out.gain.linearRampToValueAtTime(vol, when + 0.008);
+    out.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    [[1, 1], [2, 0.35], [3, 0.12], [4.2, 0.05]].forEach(([h, a]) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f * h; g.gain.value = a;
+      o.connect(g).connect(out); o.start(when); o.stop(when + dur + 0.05);
+    });
+    out.connect(actx.destination);
+  }
+  function buildKeys(el, onTap) {
+    el.innerHTML = '';
+    R.EAR_SETS[2].forEach((d, i) => {
+      const b = document.createElement('button'); b.className = 'key'; b.dataset.deg = d;
+      b.style.background = R.degColor(d); b.style.height = (100 - i * 5) + '%';
+      if (d === 12) { const s = document.createElement('small'); s.textContent = '높은'; b.append(s); }
+      b.append(document.createTextNode(R.degKo(d)));
+      b.addEventListener('pointerdown', e => { e.preventDefault(); onTap(d, b); });
+      el.append(b);
+    });
+  }
+  function setKeys(el, set) { el.querySelectorAll('.key').forEach(k => { k.classList.toggle('off', !set.includes(+k.dataset.deg)); k.classList.remove('right', 'wrong'); }); }
+  function bubblePlay(el, sec) { el.classList.add('play'); setTimeout(() => el.classList.remove('play'), sec * 1000); }
+
+  const EAR = { q: null };
+  const earCoach = s => { $('earCoach').textContent = s; };
+  function earStart() {
+    ensureCtx(); unlockIOS();
+    Object.assign(EAR, { qs: R.earQuestions(10), i: -1, score: 0, streak: 0, res: [] });
+    buildKeys($('earKeys'), earTap);
+    $('earScore').textContent = '0점';
+    show('scrEar'); mode = 'ear';
+    earNext();
+  }
+  function earNext() {
+    EAR.i++;
+    if (EAR.i >= EAR.qs.length) return earFinish();
+    EAR.q = EAR.qs[EAR.i]; EAR.state = 'play'; EAR.tries = 0;
+    if (window.__rtp) window.__rtp.earQ = EAR.q.deg;
+    setKeys($('earKeys'), EAR.q.set);
+    const p = $('earPrompt'); p.innerHTML = '';
+    const head = EAR.i === 3 ? '건반이 5개로 늘었어요!' : EAR.i === 6 ? '이제 건반 8개 전부!' : '"도" 다음 소리는?';
+    const sm = document.createElement('small');
+    sm.textContent = EAR.i < 3 ? '밝은 건반 ' + EAR.q.set.length + '개 중에 골라요' : '틀려도 한 번 더 기회가 있어요';
+    p.append(document.createTextNode(head), sm);
+    renderChips($('earChips'), EAR.res, EAR.qs.length, EAR.i);
+    later(earPlay, 350);
+  }
+  function earPlay() {
+    if (!EAR.q) return;
+    const t = actx.currentTime + 0.05;
+    pluck(EAR_KEY, t, 1.0, 0.22); pluck(EAR_KEY + EAR.q.deg, t + 0.8, 1.5, 0.26);
+    EAR.t0 = performance.now() + 800;
+    bubblePlay($('earBubble'), 2.0);
+    if (EAR.state === 'play') earCoach('👂 "도"… 그리고 이 소리!');
+  }
+  function earTap(d, b) {
+    if (mode !== 'ear' || !EAR.q || EAR.state !== 'play') return;
+    pluck(EAR_KEY + d, actx.currentTime + 0.01, 0.9, 0.2);
+    if (d === EAR.q.deg) {
+      EAR.state = 'done'; b.classList.add('right');
+      const fast = Math.max(0, Math.round(50 - (performance.now() - EAR.t0) / 100));
+      const first = EAR.tries === 0;
+      if (first) EAR.streak++; else EAR.streak = 0;
+      const pts = first ? 100 + fast + (EAR.streak >= 3 ? 30 : 0) : 40;
+      EAR.score += pts; EAR.res.push(first ? 'o' : 'x');
+      earCoach((first ? '정답! 🎉 +' : '두 번 만에 정답! +') + pts + (EAR.streak >= 3 ? '  🔥' + EAR.streak + '연속' : ''));
+      $('earScore').textContent = EAR.score + '점';
+      renderChips($('earChips'), EAR.res, EAR.qs.length, -1);
+      later(earNext, 1200);
+    } else {
+      b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
+      EAR.tries++; EAR.streak = 0;
+      if (EAR.tries >= 2) {
+        EAR.state = 'done'; EAR.res.push('x');
+        const right = $('earKeys').querySelector('.key[data-deg="' + EAR.q.deg + '"]'); right.classList.add('right');
+        earCoach('정답은 "' + R.degKo(EAR.q.deg) + '"였어요. 다시 들어봐요');
+        setTimeout(earPlay, 900);
+        renderChips($('earChips'), EAR.res, EAR.qs.length, -1);
+        later(earNext, 3300);
+      } else {
+        earCoach('아니에요! 한 번 더 들어봐요');
+        setTimeout(earPlay, 900);
+      }
+    }
+  }
+  function earFinish() {
+    const correct = EAR.res.filter(x => x === 'o').length, total = EAR.qs.length, stars = R.ladderStars(correct, total);
+    window.__rtp.ear = { correct, total, score: EAR.score, res: EAR.res.slice() };
+    EAR.q = null;
+    showSummary({
+      title: '🎹 ' + total + '문제 중 ' + correct + '개 한 번에 정답', stars, res: EAR.res,
+      msg: EAR.score + '점 · ' + (stars === 3 ? '귀가 정말 좋아요!' : stars === 2 ? '꽤 잘 들어요! 8개 건반만 더 연습해요' : stars === 1 ? '절반 넘게 맞혔어요. 한 판 더?' : '처음엔 다 헷갈려요. 한 판 더 하면 금방 늘어요!'),
+      again: earStart,
+    });
+  }
+  $('earBubble').addEventListener('click', () => { if (EAR.q) earPlay(); });
+  $('earAgain').addEventListener('click', () => { if (EAR.q) earPlay(); });
+  $('earDo').addEventListener('click', () => { if (EAR.q) { pluck(EAR_KEY, actx.currentTime + 0.02, 1.0, 0.22); bubblePlay($('earBubble'), 1); } });
+  $('earExit').addEventListener('click', () => { clearTimeout(modeTimer); EAR.q = null; mode = 'menu'; show('scrHome'); });
+
+  // =====================================================================
+  //  ⚔️ 둘이 대결: 휴대폰을 사이에 두고 위·아래 사람이 동시에
+  // =====================================================================
+  const DU = { q: null };
+  const DU_WIN = 5;
+  function duMsg(p, s) { $('duMsg' + (p + 1)).textContent = s; }
+  function duScore() {
+    [0, 1].forEach(p => { $('duScore' + (p + 1)).textContent = '●'.repeat(DU.s[p]) + '○'.repeat(DU_WIN - DU.s[p]); });
+  }
+  function duelStart() {
+    ensureCtx(); unlockIOS();
+    Object.assign(DU, { s: [0, 0], q: null, prev: null, on: true });
+    buildKeys($('duKeys1'), (d, b) => duelTap(0, d, b));
+    buildKeys($('duKeys2'), (d, b) => duelTap(1, d, b));
+    duScore(); duMsg(0, '준비!'); duMsg(1, '준비!');
+    $('duMid').textContent = '같은 소리를 듣고 먼저 맞히면 1점';
+    show('scrDuel'); mode = 'duel';
+    later(duelNext, 1500);
+  }
+  function duelNext() {
+    if (!DU.on) return;
+    const set = Math.max(DU.s[0], DU.s[1]) >= 3 ? R.EAR_SETS[2] : R.EAR_SETS[1];
+    let d; do { d = set[Math.floor(Math.random() * set.length)]; } while (d === DU.prev || d === 0);
+    DU.prev = d; DU.q = { deg: d, set, locked: [false, false], done: false };
+    setKeys($('duKeys1'), set); setKeys($('duKeys2'), set);
+    duMsg(0, '👂 잘 들어요'); duMsg(1, '👂 잘 들어요');
+    duelPlay();
+    if (window.__rtp) window.__rtp.duelQ = d;
+  }
+  function duelPlay() {
+    const t = actx.currentTime + 0.05;
+    pluck(EAR_KEY, t, 1.0, 0.22); pluck(EAR_KEY + DU.q.deg, t + 0.8, 1.5, 0.26);
+    bubblePlay($('duBubble'), 2.0);
+    $('duMid').textContent = set8() ? '건반 8개! 도 → ?' : '도 → ?';
+  }
+  const set8 = () => DU.q && DU.q.set.length === 8;
+  function duelTap(p, d, b) {
+    if (mode !== 'duel' || !DU.q || DU.q.done || DU.q.locked[p]) return;
+    pluck(EAR_KEY + d, actx.currentTime + 0.01, 0.8, 0.18);
+    const o = 1 - p;
+    if (d === DU.q.deg) {
+      DU.q.done = true; DU.s[p]++; b.classList.add('right'); duScore();
+      duMsg(p, '정답! +1 🎉'); duMsg(o, '아깝다! "' + R.degKo(d) + '"였어요');
+      const keysO = $('duKeys' + (o + 1)).querySelector('.key[data-deg="' + d + '"]'); if (keysO) keysO.classList.add('right');
+      if (DU.s[p] >= DU_WIN) return later(() => duelEnd(p), 1300);
+      later(duelNext, 1700);
+    } else {
+      DU.q.locked[p] = true; b.classList.add('wrong');
+      $('duKeys' + (p + 1)).querySelectorAll('.key').forEach(k => k.classList.add('off'));
+      duMsg(p, '땡! 이번 문제는 쉬어요');
+      if (DU.q.locked[o]) {
+        DU.q.done = true;
+        const ans = '정답은 "' + R.degKo(DU.q.deg) + '"';
+        duMsg(0, ans); duMsg(1, ans);
+        [1, 2].forEach(i => { const k = $('duKeys' + i).querySelector('.key[data-deg="' + DU.q.deg + '"]'); k.classList.remove('off'); k.classList.add('right'); });
+        later(duelNext, 2200);
+      }
+    }
+  }
+  function duelEnd(p) {
+    DU.on = false; DU.q = null;
+    window.__rtp.duel = { winner: p, score: DU.s.slice() };
+    showSummary({
+      title: '🏆 ' + (p === 0 ? '🔴 아래' : '🔵 위') + ' 사람 승리!', stars: 3, res: [],
+      msg: '🔴 ' + DU.s[0] + ' : ' + DU.s[1] + ' 🔵  · 진 사람은 한 판 더 도전!',
+      again: duelStart,
+    });
+  }
+  $('duBubble').addEventListener('click', () => { if (DU.q && !DU.q.done) duelPlay(); });
+  $('duExit').addEventListener('click', () => { clearTimeout(modeTimer); DU.on = false; DU.q = null; mode = 'menu'; show('scrHome'); });
+
+  document.querySelectorAll('#scrHome .mode').forEach(el => el.addEventListener('click', () => { el.dataset.mode === 'ear' ? earStart() : duelStart(); }));
+  $('btnVoice').addEventListener('click', () => show('scrVoice'));
+  $('voiceBack').addEventListener('click', () => show('scrHome'));
 
   window.__rtp = { state: 'menu', result: null, calibKey: null, cfg, start: async (id) => { await startMic(); const m = R.MISSIONS.find(x => x.id === id); show(''); newGame(m); } };
 })();
