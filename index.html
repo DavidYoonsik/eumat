@@ -415,7 +415,14 @@
     if (analyser) return;
     if (params.get('sim')) { makeAnalyser(); inputMode = 'sim'; return; }
     // 미리 들려주는 소리가 다시 마이크로 들어오지 않도록 에코 제거는 켠다
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { const e = new Error('no getUserMedia'); e.name = 'NoMediaDevices'; throw e; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }); }
+    catch (e) {
+      if (e && e.name === 'NotAllowedError') throw e;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true }); // 일부 브라우저(iOS 등)는 세부 옵션을 거부 → 기본값으로 다시
+    }
+    window.__micErr = null;
     makeAnalyser(); micStream = stream;
     actx.createMediaStreamSource(stream).connect(analyser);
     inputMode = 'mic';
@@ -946,14 +953,23 @@
   // =====================================================================
   //  공통: 마이크 + 처음 한 번 목소리 높이 맞추기
   // =====================================================================
-  function micErrText() {
-    return location.protocol === 'file:'
-      ? '파일을 바로 열면 브라우저가 마이크를 막아요. localhost 또는 https 주소로 열어 주세요.'
-      : '마이크를 켤 수 없어요. 주소창 옆 아이콘에서 마이크를 "허용"으로 바꿔 주세요.';
+  function micErrText(e) {
+    const name = e && e.name || '';
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
+    if (location.protocol === 'file:') return '파일을 바로 열면 브라우저가 마이크를 막아요. https 주소로 열어 주세요.';
+    if (inApp) return '앱 안의 브라우저에서는 마이크가 막혀요. 오른쪽 위 메뉴에서 "Safari/Chrome으로 열기"를 눌러 주세요.';
+    if (name === 'NotAllowedError' && /CriOS/.test(navigator.userAgent)) return '마이크가 꺼져 있어요. 아이폰 설정 앱 → Chrome → 마이크를 켜고, 이 페이지를 새로고침한 뒤 마이크 허용 창에서 "허용"을 눌러 주세요.';
+    if (name === 'NotAllowedError') return ios
+      ? '마이크가 꺼져 있어요. 주소창 왼쪽 "가가" 버튼 → 웹 사이트 설정 → 마이크 → "허용"으로 바꾸고 새로고침해 주세요. 그래도 안 되면 아이폰 설정 → 앱 → Safari → 마이크를 "허용"으로 바꿔 주세요.'
+      : '마이크가 꺼져 있어요. 주소창 옆 자물쇠 아이콘 → 권한 → 마이크를 "허용"으로 바꾸고 새로고침해 주세요.';
+    if (name === 'NotFoundError') return '마이크를 찾을 수 없어요. 이어폰 마이크가 연결돼 있다면 빼고 다시 해보세요.';
+    if (name === 'NotReadableError') return '다른 앱(통화, 녹음 등)이 마이크를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.';
+    return '마이크를 켤 수 없어요 (' + (name || 'unknown') + '). 새로고침 후 다시 눌러 주세요.';
   }
   async function needMic(next) {
     $('homeErr').textContent = '';
-    try { await startMic(); } catch (e) { $('homeErr').textContent = micErrText(); show('scrHome'); return; }
+    try { await startMic(); } catch (e) { window.__micErr = e && e.name; $('homeErr').textContent = micErrText(e); show('scrHome'); return; }
     if (!cfg.calibrated && !params.get('nocalib')) { calibNext = next; startCalib(); } else next();
   }
   // 테스트용 가상 가수: 지정한 높이로 dur초 동안 "아~"
